@@ -11,4 +11,12 @@ sealed class Screen(val route: String) {
     object NewsDetail : Screen("news_detail/{postId}") {
         fun createRoute(postId: Int) = "news_detail/$postId"
     }
+    object FormBuilder : Screen("form_builder")
+    object FormSubmission : Screen("form_submission/{formType}") {
+        fun createRoute(formType: String) = "form_submission/$formType"
+    }
+    object EmployeeDirectory : Screen("employee_directory")
+    object EmployeeProfile : Screen("employee_profile/{userId}") {
+        fun createRoute(userId: Int) = "employee_profile/$userId"
+    }
 }

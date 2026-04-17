@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import com.ims.app.data.model.FormType
 import com.ims.app.data.model.UserEntity
 import com.ims.app.ui.navigation.Screen
 import com.ims.app.viewmodel.*
@@ -25,17 +26,20 @@ fun MainScreen(
     payrollViewModel: PayrollViewModel,
     newsViewModel: NewsViewModel,
     commentViewModel: CommentViewModel,
+    formViewModel: FormViewModel,
+    directoryViewModel: EmployeeDirectoryViewModel,
     onLogout: () -> Unit
 ) {
     val navController = rememberNavController()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
 
-    // Determine if we're on a sub-screen (hide bottom bar)
+    // Determine if we're on a tab-level screen (show bottom bar)
     val showBottomBar = currentRoute in listOf(
         Screen.Dashboard.route,
         Screen.HR.route,
-        Screen.News.route
+        Screen.News.route,
+        Screen.EmployeeDirectory.route
     )
 
     Scaffold(
@@ -122,6 +126,22 @@ fun MainScreen(
                         },
                         label = { Text("News") }
                     )
+                    NavigationBarItem(
+                        selected = currentRoute == Screen.EmployeeDirectory.route,
+                        onClick = {
+                            navController.navigate(Screen.EmployeeDirectory.route) {
+                                popUpTo(Screen.Dashboard.route)
+                            }
+                        },
+                        icon = {
+                            Icon(
+                                if (currentRoute == Screen.EmployeeDirectory.route) Icons.Filled.People
+                                else Icons.Outlined.People,
+                                contentDescription = "Directory"
+                            )
+                        },
+                        label = { Text("Directory") }
+                    )
                 }
             }
         }
@@ -142,6 +162,12 @@ fun MainScreen(
                     payrollViewModel = payrollViewModel,
                     onApplyLeave = {
                         navController.navigate(Screen.LeaveForm.route)
+                    },
+                    onFormBuilder = {
+                        navController.navigate(Screen.FormBuilder.route)
+                    },
+                    onFormSubmission = { formType ->
+                        navController.navigate(Screen.FormSubmission.createRoute(formType.name))
                     }
                 )
             }
@@ -185,6 +211,52 @@ fun MainScreen(
                     currentUser = currentUser,
                     newsViewModel = newsViewModel,
                     commentViewModel = commentViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            // ── New routes ──
+
+            composable(Screen.FormBuilder.route) {
+                FormBuilderScreen(
+                    formViewModel = formViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(
+                route = Screen.FormSubmission.route,
+                arguments = listOf(navArgument("formType") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val formTypeName = backStackEntry.arguments?.getString("formType") ?: return@composable
+                val formType = try { FormType.valueOf(formTypeName) } catch (e: Exception) { return@composable }
+                FormSubmissionScreen(
+                    employeeId = currentUser.userId,
+                    formType = formType,
+                    formViewModel = formViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.EmployeeDirectory.route) {
+                EmployeeDirectoryScreen(
+                    directoryViewModel = directoryViewModel,
+                    onEmployeeClick = { userId ->
+                        navController.navigate(Screen.EmployeeProfile.createRoute(userId))
+                    }
+                )
+            }
+
+            composable(
+                route = Screen.EmployeeProfile.route,
+                arguments = listOf(navArgument("userId") { type = NavType.IntType })
+            ) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getInt("userId") ?: return@composable
+                EmployeeProfileScreen(
+                    userId = userId,
+                    currentUser = currentUser,
+                    directoryViewModel = directoryViewModel,
+                    formViewModel = formViewModel,
                     onBack = { navController.popBackStack() }
                 )
             }

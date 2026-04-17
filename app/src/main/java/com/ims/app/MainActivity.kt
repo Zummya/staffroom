@@ -22,6 +22,8 @@ class MainActivity : ComponentActivity() {
                 val payrollViewModel: PayrollViewModel = viewModel()
                 val newsViewModel: NewsViewModel = viewModel()
                 val commentViewModel: CommentViewModel = viewModel()
+                val formViewModel: FormViewModel = viewModel()
+                val directoryViewModel: EmployeeDirectoryViewModel = viewModel()
 
                 val isLoggedIn by authViewModel.isLoggedIn.collectAsState()
                 val currentUser by authViewModel.currentUser.collectAsState()
@@ -34,6 +36,8 @@ class MainActivity : ComponentActivity() {
                         payrollViewModel = payrollViewModel,
                         newsViewModel = newsViewModel,
                         commentViewModel = commentViewModel,
+                        formViewModel = formViewModel,
+                        directoryViewModel = directoryViewModel,
                         onLogout = { authViewModel.logout() }
                     )
                 } else {

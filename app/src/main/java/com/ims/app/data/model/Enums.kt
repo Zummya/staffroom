@@ -11,3 +11,15 @@ enum class LeaveStatus {
 enum class PayrollStatus {
     PENDING, APPROVED, REJECTED
 }
+
+enum class EmploymentStatus {
+    APPLICANT, ACTIVE, SUSPENDED, EXITED
+}
+
+enum class InputType {
+    TEXT, NUMBER, DATE, DROPDOWN
+}
+
+enum class FormType {
+    ADMISSION, PAYROLL
+}

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ims.app.IMSApplication
+import com.ims.app.data.model.EmploymentStatus
 import com.ims.app.data.model.UserEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             }
             val user = userDao.login(email.trim(), password.trim())
             if (user != null) {
+                if (user.employmentStatus == EmploymentStatus.EXITED) {
+                    _loginError.value = "Account deactivated. Contact HR."
+                    return@launch
+                }
                 _currentUser.value = user
                 _isLoggedIn.value = true
                 _loginError.value = null

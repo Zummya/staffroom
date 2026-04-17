@@ -18,9 +18,11 @@ import kotlinx.coroutines.launch
         LeaveRequestEntity::class,
         PayrollEntity::class,
         NewsEntity::class,
-        CommentEntity::class
+        CommentEntity::class,
+        FormFieldEntity::class,
+        EmployeeDataEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -31,6 +33,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun payrollDao(): PayrollDao
     abstract fun newsDao(): NewsDao
     abstract fun commentDao(): CommentDao
+    abstract fun formFieldDao(): FormFieldDao
+    abstract fun employeeDataDao(): EmployeeDataDao
 
     companion object {
         @Volatile
@@ -43,6 +47,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "ims_database"
                 )
+                    .fallbackToDestructiveMigration()
                     .addCallback(SeedDatabaseCallback())
                     .build()
                 INSTANCE = instance
@@ -64,14 +69,19 @@ abstract class AppDatabase : RoomDatabase() {
         private suspend fun seedDatabase(database: AppDatabase) {
             val userDao = database.userDao()
             val payrollDao = database.payrollDao()
+            val newsDao = database.newsDao()
+            val formFieldDao = database.formFieldDao()
 
-            // Seed users (one per role)
+            // ─── Seed users with names, departments, statuses ───
             userDao.insert(
                 UserEntity(
                     userId = 1,
                     email = "employee@ims.com",
                     password = "password123",
-                    role = Role.EMPLOYEE
+                    role = Role.EMPLOYEE,
+                    name = "Rahul Sharma",
+                    department = "Computer Science",
+                    employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
             userDao.insert(
@@ -79,7 +89,10 @@ abstract class AppDatabase : RoomDatabase() {
                     userId = 2,
                     email = "hod@ims.com",
                     password = "password123",
-                    role = Role.HOD
+                    role = Role.HOD,
+                    name = "Dr. Priya Mehta",
+                    department = "Computer Science",
+                    employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
             userDao.insert(
@@ -87,7 +100,10 @@ abstract class AppDatabase : RoomDatabase() {
                     userId = 3,
                     email = "dean@ims.com",
                     password = "password123",
-                    role = Role.DEAN
+                    role = Role.DEAN,
+                    name = "Prof. Anil Kumar",
+                    department = "Administration",
+                    employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
             userDao.insert(
@@ -95,46 +111,67 @@ abstract class AppDatabase : RoomDatabase() {
                     userId = 4,
                     email = "admin@ims.com",
                     password = "password123",
-                    role = Role.ACADS_ADMIN
+                    role = Role.ACADS_ADMIN,
+                    name = "Sneha Gupta",
+                    department = "Administration",
+                    employmentStatus = EmploymentStatus.ACTIVE
+                )
+            )
+            // Extra employees for directory demo
+            userDao.insert(
+                UserEntity(
+                    userId = 5,
+                    email = "anita@ims.com",
+                    password = "password123",
+                    role = Role.EMPLOYEE,
+                    name = "Anita Desai",
+                    department = "Mathematics",
+                    employmentStatus = EmploymentStatus.ACTIVE
+                )
+            )
+            userDao.insert(
+                UserEntity(
+                    userId = 6,
+                    email = "vikram@ims.com",
+                    password = "password123",
+                    role = Role.EMPLOYEE,
+                    name = "Vikram Patel",
+                    department = "Physics",
+                    employmentStatus = EmploymentStatus.SUSPENDED
+                )
+            )
+            userDao.insert(
+                UserEntity(
+                    userId = 7,
+                    email = "neha@ims.com",
+                    password = "password123",
+                    role = Role.EMPLOYEE,
+                    name = "Neha Joshi",
+                    department = "Computer Science",
+                    employmentStatus = EmploymentStatus.EXITED
+                )
+            )
+            userDao.insert(
+                UserEntity(
+                    userId = 8,
+                    email = "arjun@ims.com",
+                    password = "password123",
+                    role = Role.HOD,
+                    name = "Dr. Arjun Reddy",
+                    department = "Mathematics",
+                    employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
 
-            // Seed payroll records
-            payrollDao.insert(
-                PayrollEntity(
-                    employeeId = 1,
-                    baseSalary = 50000.0,
-                    netSalary = 45000.0,
-                    month = "April 2026"
-                )
-            )
-            payrollDao.insert(
-                PayrollEntity(
-                    employeeId = 2,
-                    baseSalary = 70000.0,
-                    netSalary = 63000.0,
-                    month = "April 2026"
-                )
-            )
-            payrollDao.insert(
-                PayrollEntity(
-                    employeeId = 1,
-                    baseSalary = 50000.0,
-                    netSalary = 45000.0,
-                    month = "March 2026"
-                )
-            )
-            payrollDao.insert(
-                PayrollEntity(
-                    employeeId = 4,
-                    baseSalary = 60000.0,
-                    netSalary = 54000.0,
-                    month = "April 2026"
-                )
-            )
+            // ─── Seed payroll records ───
+            payrollDao.insert(PayrollEntity(employeeId = 1, baseSalary = 50000.0, netSalary = 45000.0, month = "April 2026"))
+            payrollDao.insert(PayrollEntity(employeeId = 2, baseSalary = 70000.0, netSalary = 63000.0, month = "April 2026"))
+            payrollDao.insert(PayrollEntity(employeeId = 1, baseSalary = 50000.0, netSalary = 45000.0, month = "March 2026"))
+            payrollDao.insert(PayrollEntity(employeeId = 4, baseSalary = 60000.0, netSalary = 54000.0, month = "April 2026"))
+            payrollDao.insert(PayrollEntity(employeeId = 5, baseSalary = 55000.0, netSalary = 49500.0, month = "April 2026"))
+            payrollDao.insert(PayrollEntity(employeeId = 6, baseSalary = 52000.0, netSalary = 46800.0, month = "March 2026"))
 
-            // Seed sample news
-            val newsDao = database.newsDao()
+            // ─── Seed sample news ───
             newsDao.insert(
                 NewsEntity(
                     authorId = 4,
@@ -151,6 +188,20 @@ abstract class AppDatabase : RoomDatabase() {
                     publishedOn = System.currentTimeMillis() - 86400000
                 )
             )
+
+            // ─── Seed default Admission form fields ───
+            formFieldDao.insert(FormFieldEntity(formType = FormType.ADMISSION, label = "Full Name",       inputType = InputType.TEXT,     isRequired = true,  displayOrder = 1))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.ADMISSION, label = "Date of Birth",   inputType = InputType.DATE,     isRequired = true,  displayOrder = 2))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.ADMISSION, label = "Department",      inputType = InputType.DROPDOWN, isRequired = true,  displayOrder = 3, dropdownOptions = "Computer Science,Mathematics,Physics,Administration"))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.ADMISSION, label = "Qualification",   inputType = InputType.TEXT,     isRequired = true,  displayOrder = 4))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.ADMISSION, label = "Years of Experience", inputType = InputType.NUMBER, isRequired = false, displayOrder = 5))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.ADMISSION, label = "Address",         inputType = InputType.TEXT,     isRequired = false, displayOrder = 6))
+
+            // ─── Seed default Payroll form fields ───
+            formFieldDao.insert(FormFieldEntity(formType = FormType.PAYROLL, label = "Bank Account Number", inputType = InputType.NUMBER, isRequired = true,  displayOrder = 1))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.PAYROLL, label = "IFSC Code",           inputType = InputType.TEXT,   isRequired = true,  displayOrder = 2))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.PAYROLL, label = "PAN Number",          inputType = InputType.TEXT,   isRequired = true,  displayOrder = 3))
+            formFieldDao.insert(FormFieldEntity(formType = FormType.PAYROLL, label = "Tax Bracket",         inputType = InputType.DROPDOWN, isRequired = true, displayOrder = 4, dropdownOptions = "0%,5%,10%,20%,30%"))
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.ims.app.ui.screens
 
+import com.ims.app.data.model.FormType
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,7 +27,9 @@ fun HRScreen(
     currentUser: UserEntity,
     leaveViewModel: LeaveViewModel,
     payrollViewModel: PayrollViewModel,
-    onApplyLeave: () -> Unit
+    onApplyLeave: () -> Unit,
+    onFormBuilder: () -> Unit = {},
+    onFormSubmission: (FormType) -> Unit = {}
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     val approvalResult by payrollViewModel.approvalResult.collectAsState()
@@ -98,7 +102,33 @@ fun HRScreen(
 
             when (currentUser.role) {
                 Role.EMPLOYEE -> {
-                    item { SectionHeader("My Leave Requests") }
+                    // ── My Forms section ──
+                    item { SectionHeader("My Forms") }
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onFormSubmission(FormType.ADMISSION) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Admission Form")
+                            }
+                            OutlinedButton(
+                                onClick = { onFormSubmission(FormType.PAYROLL) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.AccountBalance, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Payroll Form")
+                            }
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Leave Requests") }
                     if (employeeLeaves.isEmpty()) {
                         item { EmptyStateCard("No leave requests yet. Tap + to apply.") }
                     } else {
@@ -179,7 +209,21 @@ fun HRScreen(
                 }
 
                 Role.ACADS_ADMIN -> {
-                    item { SectionHeader("My Leave Requests") }
+                    // ── Form Builder ──
+                    item { SectionHeader("Form Management") }
+                    item {
+                        Button(
+                            onClick = onFormBuilder,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(vertical = 14.dp)
+                        ) {
+                            Icon(Icons.Default.Build, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Open Form Builder")
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Leave Requests") }
                     if (employeeLeaves.isEmpty()) {
                         item { EmptyStateCard("No leave requests.") }
                     } else {

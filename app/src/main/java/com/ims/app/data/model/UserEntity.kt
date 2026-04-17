@@ -9,5 +9,8 @@ data class UserEntity(
     val userId: Int = 0,
     val email: String,
     val password: String,
-    val role: Role
+    val role: Role,
+    val name: String = "",
+    val department: String = "",
+    val employmentStatus: EmploymentStatus = EmploymentStatus.ACTIVE
 )
