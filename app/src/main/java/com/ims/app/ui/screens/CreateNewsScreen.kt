@@ -1,16 +1,17 @@
 package com.ims.app.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.ims.app.ui.components.RtfEditor
+import com.ims.app.ui.components.RtfEditorField
+import com.ims.app.ui.components.RtfFormattingBar
+import com.ims.app.ui.components.rememberRtfEditorState
 import com.ims.app.viewmodel.NewsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,6 +25,7 @@ fun CreateNewsScreen(
     var body by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
     val publishSuccess by newsViewModel.publishSuccess.collectAsState()
+    val editorState = rememberRtfEditorState()
 
     LaunchedEffect(publishSuccess) {
         if (publishSuccess) {
@@ -35,13 +37,39 @@ fun CreateNewsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Create News Post") },
+                title = { },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                actions = {
+                    TextButton(
+                        onClick = {
+                            if (title.isBlank() || body.isBlank()) {
+                                showError = true
+                            } else {
+                                newsViewModel.createNews(authorId, title, body)
+                            }
+                        },
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Text(
+                            "Publish",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        bottomBar = {
+            RtfFormattingBar(
+                state = editorState,
+                onHtmlChange = { body = it; showError = false }
             )
         }
     ) { padding ->
@@ -49,86 +77,56 @@ fun CreateNewsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+            // ── Title field – borderless, Google Keep style ──────
+            TextField(
+                value = title,
+                onValueChange = { title = it; showError = false },
+                placeholder = {
                     Text(
-                        text = "New Announcement",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        "Title",
+                        style = MaterialTheme.typography.headlineSmall
                     )
-
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = {
-                            title = it
-                            showError = false
-                        },
-                        label = { Text("Title") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        isError = showError && title.isBlank()
-                    )
-
-                    Text(
-                        text = "Body",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(300.dp)
-                    ) {
-                        RtfEditor(
-                            html = body,
-                            onHtmlChange = {
-                                body = it
-                                showError = false
-                            },
-                            placeholder = "Write your announcement here...",
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-
-                    if (showError) {
-                        Text(
-                            text = "Title and body are required",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-
-            Button(
-                onClick = {
-                    if (title.isBlank() || body.isBlank()) {
-                        showError = true
-                    } else {
-                        newsViewModel.createNews(authorId, title, body)
-                    }
                 },
+                textStyle = MaterialTheme.typography.headlineSmall,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                ),
+                singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text("Publish", style = MaterialTheme.typography.labelLarge)
+                    .padding(horizontal = 4.dp)
+            )
+
+            // Subtle separator
+            Divider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+
+            // Error hint
+            if (showError) {
+                Text(
+                    text = "Title and body are required",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
             }
+
+            // ── Body – rich editor fills the remaining space ────
+            RtfEditorField(
+                state = editorState,
+                html = body,
+                onHtmlChange = { body = it; showError = false },
+                placeholder = "Write your announcement here...",
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
         }
     }
 }

@@ -5,6 +5,7 @@ import android.graphics.Typeface
 import android.text.Editable
 import android.text.Spannable
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
@@ -13,7 +14,9 @@ import android.view.ViewGroup
 import android.widget.EditText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatBold
@@ -28,14 +31,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.text.HtmlCompat
 
-/**
- * Custom EditText that notifies on selection / cursor changes,
- * enabling real-time toolbar state updates (Google-Keep style).
- */
+/* ═══════════════════════════════════════════════════════════════ */
+/*  Custom EditText – reports selection changes to Compose        */
+/* ═══════════════════════════════════════════════════════════════ */
+
 class RichEditText(context: Context) : EditText(context) {
     var onSelectionChangeListener: (() -> Unit)? = null
 
@@ -45,52 +50,26 @@ class RichEditText(context: Context) : EditText(context) {
     }
 }
 
-/**
- * A WYSIWYG rich-text editor inspired by Google Keep / Notes.
- *
- * Features:
- *  - Bold, Italic, Underline, Strikethrough toggle buttons
- *  - Toolbar highlights which formats are active at the current cursor
- *  - Live formatting preview while editing
- *  - Persists content as HTML via [onHtmlChange]
- */
-@Composable
-fun RtfEditor(
-    html: String,
-    onHtmlChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    placeholder: String = "Start writing..."
-) {
-    var editTextRef by remember { mutableStateOf<RichEditText?>(null) }
+/* ═══════════════════════════════════════════════════════════════ */
+/*  Shared state between RtfEditorField and RtfFormattingBar      */
+/* ═══════════════════════════════════════════════════════════════ */
 
-    /* ── Resolve colours safely (fixes the invisible-text bug) ── */
-    val resolvedTextColor = LocalTextStyle.current.color.let { c ->
-        if (c == Color.Unspecified) MaterialTheme.colorScheme.onSurface else c
-    }
-    val textArgb    = resolvedTextColor.toArgb()
-    val hintArgb    = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
-    val surfaceArgb = MaterialTheme.colorScheme.surface.toArgb()
+class RtfEditorState {
+    internal var editTextRef by mutableStateOf<RichEditText?>(null)
+    internal var savedSelStart by mutableStateOf(-1)
+    internal var savedSelEnd   by mutableStateOf(-1)
 
-    /* ── Toolbar toggle state ─────────────────────────────────── */
-    var isBoldActive      by remember { mutableStateOf(false) }
-    var isItalicActive    by remember { mutableStateOf(false) }
-    var isUnderlineActive by remember { mutableStateOf(false) }
-    var isStrikeActive    by remember { mutableStateOf(false) }
+    var isBoldActive      by mutableStateOf(false); internal set
+    var isItalicActive    by mutableStateOf(false); internal set
+    var isUnderlineActive by mutableStateOf(false); internal set
+    var isStrikeActive    by mutableStateOf(false); internal set
+    var activeTextColor   by mutableStateOf<Color?>(null); internal set
 
-    /*
-     * ── Saved selection range ────────────────────────────────────
-     * When the user taps a Compose toolbar button the EditText
-     * loses focus and its selection collapses to a cursor (start==end)
-     * BEFORE the onClick fires.  We therefore persist the last
-     * *range* selection and re-apply it when a format button is pressed.
-     */
-    var savedSelStart by remember { mutableStateOf(-1) }
-    var savedSelEnd   by remember { mutableStateOf(-1) }
-
-    /** Inspect spans around the cursor and update toggle flags. */
-    fun refreshToolbar(et: EditText) {
-        val s = et.selectionStart
-        val e = et.selectionEnd
+    /** Re-read spans at the cursor and refresh all toggle flags. */
+    internal fun refreshToolbar() {
+        val et  = editTextRef ?: return
+        val s   = et.selectionStart
+        val e   = et.selectionEnd
         val txt = et.text ?: return
         if (s < 0) return
 
@@ -103,140 +82,253 @@ fun RtfEditor(
         isItalicActive    = styles.any { it.style == Typeface.ITALIC || it.style == Typeface.BOLD_ITALIC }
         isUnderlineActive = txt.getSpans(lo, hi, UnderlineSpan::class.java).isNotEmpty()
         isStrikeActive    = txt.getSpans(lo, hi, StrikethroughSpan::class.java).isNotEmpty()
-    }
 
-    val borderShape  = RoundedCornerShape(12.dp)
+        val colorSpans = txt.getSpans(lo, hi, ForegroundColorSpan::class.java)
+        activeTextColor = if (colorSpans.isNotEmpty()) Color(colorSpans.last().foregroundColor) else null
+    }
+}
+
+@Composable
+fun rememberRtfEditorState(): RtfEditorState = remember { RtfEditorState() }
+
+/* ═══════════════════════════════════════════════════════════════ */
+/*  Editor field – just the rich EditText, no toolbar             */
+/* ═══════════════════════════════════════════════════════════════ */
+
+@Composable
+fun RtfEditorField(
+    state: RtfEditorState,
+    html: String,
+    onHtmlChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Start writing..."
+) {
+    val resolvedTextColor = LocalTextStyle.current.color.let { c ->
+        if (c == Color.Unspecified) MaterialTheme.colorScheme.onSurface else c
+    }
+    val textArgb = resolvedTextColor.toArgb()
+    val hintArgb = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            RichEditText(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                gravity = Gravity.TOP or Gravity.START
+                setPadding(48, 16, 48, 16)
+                background = null
+                setTextColor(textArgb)
+                setHintTextColor(hintArgb)
+                hint = placeholder
+                textSize = 16f
+                setLineSpacing(6f, 1.1f)
+
+                if (html.isNotEmpty()) {
+                    setText(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT))
+                }
+
+                onSelectionChangeListener = {
+                    if (selectionStart != selectionEnd) {
+                        state.savedSelStart = selectionStart
+                        state.savedSelEnd   = selectionEnd
+                    }
+                    state.refreshToolbar()
+                }
+
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                    override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(s: Editable?) {
+                        s?.let {
+                            onHtmlChange(normalizeHtml(
+                                HtmlCompat.toHtml(it, HtmlCompat.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE)
+                            ))
+                        }
+                        post { state.refreshToolbar() }
+                    }
+                })
+            }
+        },
+        update = { view ->
+            state.editTextRef = view
+            view.setTextColor(textArgb)
+            view.setHintTextColor(hintArgb)
+        }
+    )
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
+/*  Colour palette used by the bottom bar                         */
+/* ═══════════════════════════════════════════════════════════════ */
+
+private val TEXT_COLORS: List<Pair<Color?, String>> = listOf(
+    null                   to "Default",
+    Color(0xFFEF5350)      to "Red",
+    Color(0xFFFF9800)      to "Orange",
+    Color(0xFFFDD835)      to "Yellow",
+    Color(0xFF66BB6A)      to "Green",
+    Color(0xFF42A5F5)      to "Blue",
+    Color(0xFFAB47BC)      to "Purple",
+    Color(0xFFEC407A)      to "Pink",
+)
+
+/* ═══════════════════════════════════════════════════════════════ */
+/*  Bottom formatting bar – Google Keep style                     */
+/* ═══════════════════════════════════════════════════════════════ */
+
+@Composable
+fun RtfFormattingBar(
+    state: RtfEditorState,
+    onHtmlChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showColorPicker by remember { mutableStateOf(false) }
     val outlineColor = MaterialTheme.colorScheme.outline
 
-    Column(
-        modifier = modifier
-            .clip(borderShape)
-            .border(1.dp, outlineColor, borderShape)
-            .background(MaterialTheme.colorScheme.surface)
+    Surface(
+        tonalElevation = 3.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
-        /* ── Formatting toolbar ───────────────────────────────── */
-        Surface(
-            tonalElevation = 2.dp,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Column {
+            Divider(color = outlineColor.copy(alpha = 0.3f), thickness = 0.5.dp)
+
+            /* ── Colour palette (slides in above the icons) ─── */
+            if (showColorPicker) {
+                Surface(
+                    tonalElevation = 6.dp,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TEXT_COLORS.forEach { (color, _) ->
+                            val isActive = state.activeTextColor == color ||
+                                    (color == null && state.activeTextColor == null)
+                            val defaultOnSurface = MaterialTheme.colorScheme.onSurface
+                            val swatchColor = color ?: defaultOnSurface
+
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isActive) 32.dp else 28.dp)
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (isActive) Modifier.border(
+                                            2.dp,
+                                            MaterialTheme.colorScheme.primary,
+                                            CircleShape
+                                        )
+                                        else Modifier.border(
+                                            1.dp,
+                                            outlineColor.copy(alpha = 0.5f),
+                                            CircleShape
+                                        )
+                                    )
+                                    .background(swatchColor, CircleShape)
+                                    .clickable {
+                                        applyColorSpan(state, color, onHtmlChange)
+                                        showColorPicker = false
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // "A" marker on the default swatch
+                                if (color == null) {
+                                    Text(
+                                        "A",
+                                        color = MaterialTheme.colorScheme.surface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Divider(color = outlineColor.copy(alpha = 0.2f), thickness = 0.5.dp)
+            }
+
+            /* ── Main icon row ─────────────────────────────── */
             Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FormatToggleButton(Icons.Default.FormatBold, "Bold", isBoldActive) {
+                FormatToggleButton(Icons.Default.FormatBold, "Bold", state.isBoldActive) {
                     toggleSpan<StyleSpan>(
-                        editTextRef, savedSelStart, savedSelEnd,
-                        { StyleSpan(Typeface.BOLD) }, { it.style == Typeface.BOLD },
-                        onHtmlChange
+                        state, { StyleSpan(Typeface.BOLD) }, { it.style == Typeface.BOLD }, onHtmlChange
                     )
-                    editTextRef?.let(::refreshToolbar)
                 }
-                FormatToggleButton(Icons.Default.FormatItalic, "Italic", isItalicActive) {
+                FormatToggleButton(Icons.Default.FormatItalic, "Italic", state.isItalicActive) {
                     toggleSpan<StyleSpan>(
-                        editTextRef, savedSelStart, savedSelEnd,
-                        { StyleSpan(Typeface.ITALIC) }, { it.style == Typeface.ITALIC },
-                        onHtmlChange
+                        state, { StyleSpan(Typeface.ITALIC) }, { it.style == Typeface.ITALIC }, onHtmlChange
                     )
-                    editTextRef?.let(::refreshToolbar)
                 }
 
-                // Subtle vertical separator
-                Spacer(Modifier.width(2.dp))
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(24.dp)
-                        .background(outlineColor.copy(alpha = 0.4f))
-                )
-                Spacer(Modifier.width(2.dp))
+                ToolbarDivider(outlineColor)
 
-                FormatToggleButton(Icons.Default.FormatUnderlined, "Underline", isUnderlineActive) {
+                FormatToggleButton(Icons.Default.FormatUnderlined, "Underline", state.isUnderlineActive) {
                     toggleSpan<UnderlineSpan>(
-                        editTextRef, savedSelStart, savedSelEnd,
-                        { UnderlineSpan() }, { true },
-                        onHtmlChange
+                        state, { UnderlineSpan() }, { true }, onHtmlChange
                     )
-                    editTextRef?.let(::refreshToolbar)
                 }
-                FormatToggleButton(Icons.Default.FormatStrikethrough, "Strikethrough", isStrikeActive) {
+                FormatToggleButton(Icons.Default.FormatStrikethrough, "Strikethrough", state.isStrikeActive) {
                     toggleSpan<StrikethroughSpan>(
-                        editTextRef, savedSelStart, savedSelEnd,
-                        { StrikethroughSpan() }, { true },
-                        onHtmlChange
+                        state, { StrikethroughSpan() }, { true }, onHtmlChange
                     )
-                    editTextRef?.let(::refreshToolbar)
+                }
+
+                ToolbarDivider(outlineColor)
+
+                // Colour-dot toggle
+                IconButton(
+                    onClick = { showColorPicker = !showColorPicker },
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .border(
+                                width = if (showColorPicker) 2.dp else 1.5.dp,
+                                color = if (showColorPicker) MaterialTheme.colorScheme.primary
+                                        else outlineColor,
+                                shape = CircleShape
+                            )
+                            .background(
+                                color = state.activeTextColor
+                                    ?: MaterialTheme.colorScheme.onSurface,
+                                shape = CircleShape
+                            )
+                    )
                 }
             }
         }
-
-        Divider(color = outlineColor.copy(alpha = 0.3f), thickness = 0.5.dp)
-
-        /* ── Rich EditText area ───────────────────────────────── */
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            factory = { ctx ->
-                RichEditText(ctx).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    gravity = Gravity.TOP or Gravity.START
-                    setPadding(48, 32, 48, 32)
-                    background = null
-                    setBackgroundColor(surfaceArgb)
-                    setTextColor(textArgb)
-                    setHintTextColor(hintArgb)
-                    hint = placeholder
-                    textSize = 16f
-                    setLineSpacing(6f, 1.1f)
-
-                    if (html.isNotEmpty()) {
-                        setText(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT))
-                    }
-
-                    // Update toolbar & persist selection whenever cursor moves
-                    onSelectionChangeListener = {
-                        // Only overwrite the saved range when there IS a range.
-                        // When the EditText loses focus the system collapses the
-                        // selection to a cursor — we must NOT overwrite here,
-                        // otherwise the toolbar buttons would have nothing to act on.
-                        if (selectionStart != selectionEnd) {
-                            savedSelStart = selectionStart
-                            savedSelEnd   = selectionEnd
-                        }
-                        refreshToolbar(this)
-                    }
-
-                    addTextChangedListener(object : TextWatcher {
-                        override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                        override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                        override fun afterTextChanged(s: Editable?) {
-                            s?.let {
-                                onHtmlChange(normalizeHtml(
-                                    HtmlCompat.toHtml(it, HtmlCompat.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE)
-                                ))
-                            }
-                            post { refreshToolbar(this@apply) }
-                        }
-                    })
-                }
-            },
-            update = { view ->
-                editTextRef = view
-                view.setTextColor(textArgb)
-                view.setHintTextColor(hintArgb)
-                view.setBackgroundColor(surfaceArgb)
-            }
-        )
     }
 }
 
 /* ─────────────────────────────────────────────────────────────── */
-/*  Toggle-state formatting button (highlights when active)       */
+/*  Small reusable composables                                    */
 /* ─────────────────────────────────────────────────────────────── */
+
+@Composable
+private fun ToolbarDivider(color: Color) {
+    Spacer(Modifier.width(2.dp))
+    Box(
+        Modifier
+            .width(1.dp)
+            .height(24.dp)
+            .background(color.copy(alpha = 0.4f))
+    )
+    Spacer(Modifier.width(2.dp))
+}
 
 @Composable
 private fun FormatToggleButton(
@@ -269,37 +361,23 @@ private fun FormatToggleButton(
 }
 
 /* ─────────────────────────────────────────────────────────────── */
-/*  Span toggling helper (add ↔ remove)                           */
+/*  Span toggling (Bold / Italic / Underline / Strikethrough)     */
 /* ─────────────────────────────────────────────────────────────── */
 
-/**
- * Toggles a span on the saved selection range.
- *
- * Uses [selStart]/[selEnd] (the last-known range selection, stashed
- * before the EditText lost focus) instead of querying the EditText
- * directly — because by the time a Compose onClick fires the native
- * selection has already collapsed.
- *
- * After mutating spans the EditText is re-focused and the selection
- * is restored so the user sees the visual feedback immediately.
- */
 private inline fun <reified T : Any> toggleSpan(
-    et: EditText?,
-    selStart: Int,
-    selEnd: Int,
+    state: RtfEditorState,
     crossinline factory: () -> Any,
     crossinline matcher: (T) -> Boolean,
     noinline onHtmlChange: (String) -> Unit
 ) {
-    et ?: return
+    val et = state.editTextRef ?: return
+    val selStart = state.savedSelStart
+    val selEnd   = state.savedSelEnd
     if (selStart == selEnd || selStart < 0 || selEnd < 0) return
     val lo = minOf(selStart, selEnd)
     val hi = maxOf(selStart, selEnd)
-
-    // Guard against out-of-bounds (text may have changed since selection was saved)
     if (lo > et.text.length || hi > et.text.length) return
 
-    // Restore focus & selection so the user sees visual feedback
     et.requestFocus()
     et.setSelection(lo, hi)
 
@@ -312,20 +390,52 @@ private inline fun <reified T : Any> toggleSpan(
     onHtmlChange(normalizeHtml(
         HtmlCompat.toHtml(et.text, HtmlCompat.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE)
     ))
+    state.refreshToolbar()
 }
 
 /* ─────────────────────────────────────────────────────────────── */
-/*  HTML normalisation – ensure <del> tags survive round-trips     */
+/*  Colour-span helper                                            */
 /* ─────────────────────────────────────────────────────────────── */
 
-/**
- * Android's [HtmlCompat.toHtml] emits strikethrough as
- * `<span style="text-decoration:line-through;">…</span>`, but its
- * [HtmlCompat.fromHtml] only recognises `<del>` / `<strike>` / `<s>`.
- *
- * This helper rewrites the inline-style form to `<del>` so
- * strikethrough formatting survives a save → reload cycle.
- */
+private fun applyColorSpan(
+    state: RtfEditorState,
+    color: Color?,
+    onHtmlChange: (String) -> Unit
+) {
+    val et = state.editTextRef ?: return
+    val selStart = state.savedSelStart
+    val selEnd   = state.savedSelEnd
+    if (selStart == selEnd || selStart < 0 || selEnd < 0) return
+    val lo = minOf(selStart, selEnd)
+    val hi = maxOf(selStart, selEnd)
+    if (lo > et.text.length || hi > et.text.length) return
+
+    et.requestFocus()
+    et.setSelection(lo, hi)
+
+    // Remove every existing colour span that overlaps the selection
+    et.text.getSpans(lo, hi, ForegroundColorSpan::class.java)
+        .forEach { et.text.removeSpan(it) }
+
+    // null → "use default text colour" (just remove, don't re-add)
+    if (color != null) {
+        et.text.setSpan(
+            ForegroundColorSpan(color.toArgb()),
+            lo, hi,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+    }
+
+    onHtmlChange(normalizeHtml(
+        HtmlCompat.toHtml(et.text, HtmlCompat.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE)
+    ))
+    state.refreshToolbar()
+}
+
+/* ─────────────────────────────────────────────────────────────── */
+/*  HTML normalisation – <del> round-trip fix                     */
+/* ─────────────────────────────────────────────────────────────── */
+
 private fun normalizeHtml(html: String): String {
     return html.replace(
         Regex("""<span style="text-decoration:line-through;">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL),
