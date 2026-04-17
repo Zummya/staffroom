@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.ims.app.data.model.NewsEntity
 import com.ims.app.data.model.Role
 import com.ims.app.data.model.UserEntity
+import com.ims.app.ui.components.HtmlText
 import com.ims.app.viewmodel.NewsViewModel
 import java.text.SimpleDateFormat
 import java.util.*
@@ -140,12 +141,10 @@ private fun NewsCard(news: NewsEntity, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = news.body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            HtmlText(
+                html = news.body,
                 maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(

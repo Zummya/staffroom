@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ims.app.ui.components.RtfEditor
 import com.ims.app.viewmodel.NewsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,19 +82,20 @@ fun CreateNewsScreen(
                         isError = showError && title.isBlank()
                     )
 
-                    OutlinedTextField(
-                        value = body,
-                        onValueChange = {
-                            body = it
-                            showError = false
-                        },
-                        label = { Text("Body (supports basic Markdown)") },
-                        minLines = 8,
-                        maxLines = 20,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        isError = showError && body.isBlank()
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp)
+                    ) {
+                        RtfEditor(
+                            html = body,
+                            onHtmlChange = {
+                                body = it
+                                showError = false
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
 
                     if (showError) {
                         Text(
@@ -119,28 +121,6 @@ fun CreateNewsScreen(
                 shape = MaterialTheme.shapes.medium
             ) {
                 Text("Publish", style = MaterialTheme.typography.labelLarge)
-            }
-
-            // Markdown hint
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        "Formatting Tips",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        "# Heading 1\n## Heading 2\n- Bullet point\n**Bold text**",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
     }

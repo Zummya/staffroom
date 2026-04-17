@@ -9,5 +9,5 @@ enum class LeaveStatus {
 }
 
 enum class PayrollStatus {
-    PENDING, APPROVED
+    PENDING, APPROVED, REJECTED
 }

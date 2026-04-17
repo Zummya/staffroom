@@ -33,13 +33,13 @@ fun HRScreen(
     val scope = rememberCoroutineScope()
 
     // Lift ALL collectAsState calls here (composable scope), before LazyColumn
-    val employeeLeaves by leaveViewModel.getByEmployee(currentUser.userId).collectAsState(initial = emptyList())
-    val employeePayrolls by payrollViewModel.getByEmployee(currentUser.userId).collectAsState(initial = emptyList())
-    val pendingHodLeaves by leaveViewModel.getByStatus(LeaveStatus.PENDING_HOD).collectAsState(initial = emptyList())
-    val pendingDeanLeaves by leaveViewModel.getByStatus(LeaveStatus.PENDING_DEAN).collectAsState(initial = emptyList())
-    val allLeaves by leaveViewModel.getAllLeaves().collectAsState(initial = emptyList())
-    val pendingPayrolls by payrollViewModel.getPendingPayrolls().collectAsState(initial = emptyList())
-    val allPayrolls by payrollViewModel.getAllPayrolls().collectAsState(initial = emptyList())
+    val employeeLeaves by remember(currentUser.userId) { leaveViewModel.getByEmployee(currentUser.userId) }.collectAsState(initial = emptyList())
+    val employeePayrolls by remember(currentUser.userId) { payrollViewModel.getByEmployee(currentUser.userId) }.collectAsState(initial = emptyList())
+    val pendingHodLeaves by remember { leaveViewModel.getByStatus(LeaveStatus.PENDING_HOD) }.collectAsState(initial = emptyList())
+    val pendingDeanLeaves by remember { leaveViewModel.getByStatus(LeaveStatus.PENDING_DEAN) }.collectAsState(initial = emptyList())
+    val allLeaves by remember { leaveViewModel.getAllLeaves() }.collectAsState(initial = emptyList())
+    val pendingPayrolls by remember { payrollViewModel.getPendingPayrolls() }.collectAsState(initial = emptyList())
+    val allPayrolls by remember { payrollViewModel.getAllPayrolls() }.collectAsState(initial = emptyList())
 
     LaunchedEffect(approvalResult) {
         approvalResult?.let {
@@ -164,7 +164,11 @@ fun HRScreen(
                             }
                         }
                         items(pendingPayrolls, key = { it.payrollId }) { payroll ->
-                            PayrollCard(payroll)
+                            PayrollCard(
+                                payroll = payroll,
+                                onApprove = { payrollViewModel.approvePayroll(payroll.payrollId) },
+                                onReject = { payrollViewModel.rejectPayroll(payroll.payrollId) }
+                            )
                         }
                     }
 
@@ -469,7 +473,11 @@ private fun DeanLeaveCard(leave: LeaveRequestEntity, leaveViewModel: LeaveViewMo
 }
 
 @Composable
-private fun PayrollCard(payroll: PayrollEntity) {
+private fun PayrollCard(
+    payroll: PayrollEntity,
+    onApprove: (() -> Unit)? = null,
+    onReject: (() -> Unit)? = null
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -508,6 +516,33 @@ private fun PayrollCard(payroll: PayrollEntity) {
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+
+            if (onApprove != null && onReject != null && payroll.status == PayrollStatus.PENDING) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onApprove,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Approve")
+                    }
+                    Button(
+                        onClick = onReject,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reject")
+                    }
                 }
             }
         }

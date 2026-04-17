@@ -28,6 +28,20 @@ class PayrollViewModel(application: Application) : AndroidViewModel(application)
     fun getByEmployee(employeeId: Int): Flow<List<PayrollEntity>> =
         payrollDao.getByEmployee(employeeId)
 
+    fun approvePayroll(payrollId: Int) {
+        viewModelScope.launch {
+            payrollDao.updateStatus(payrollId, PayrollStatus.APPROVED)
+            _approvalResult.value = "Payslip approved"
+        }
+    }
+
+    fun rejectPayroll(payrollId: Int) {
+        viewModelScope.launch {
+            payrollDao.updateStatus(payrollId, PayrollStatus.REJECTED)
+            _approvalResult.value = "Payslip rejected"
+        }
+    }
+
     fun approveAllWithPin(pin: String) {
         viewModelScope.launch {
             if (pin == "1234") {

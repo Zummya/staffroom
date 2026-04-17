@@ -17,6 +17,7 @@ import com.ims.app.data.model.Role
 import com.ims.app.data.model.UserEntity
 import com.ims.app.viewmodel.CommentViewModel
 import com.ims.app.viewmodel.NewsViewModel
+import com.ims.app.ui.components.HtmlText
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -32,7 +33,7 @@ fun NewsDetailScreen(
 ) {
     var news by remember { mutableStateOf<NewsEntity?>(null) }
     var authorEmail by remember { mutableStateOf("") }
-    val comments by commentViewModel.getCommentsByPost(postId).collectAsState(initial = emptyList())
+    val comments by remember(postId) { commentViewModel.getCommentsByPost(postId) }.collectAsState(initial = emptyList())
     var commentText by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -139,8 +140,11 @@ fun NewsDetailScreen(
                 item {
                     Divider(modifier = Modifier.padding(vertical = 4.dp))
                     Spacer(modifier = Modifier.height(4.dp))
-                    // Render body with basic markdown-like formatting
-                    RenderBodyText(newsItem.body)
+                    // Render body with RTF HTML
+                    HtmlText(
+                        html = newsItem.body,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 // Comments header
@@ -220,71 +224,6 @@ fun NewsDetailScreen(
             }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun RenderBodyText(body: String) {
-    // Simple markdown-like rendering: headers, bold, bullets
-    val lines = body.split("\n")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        lines.forEach { line ->
-            when {
-                line.startsWith("## ") -> {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = line.removePrefix("## "),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                line.startsWith("# ") -> {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = line.removePrefix("# "),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                line.startsWith("- **") && line.contains("**") -> {
-                    val parts = line.removePrefix("- ")
-                    val boldEnd = parts.indexOf("**", 2)
-                    if (boldEnd > 0) {
-                        val boldText = parts.substring(2, boldEnd)
-                        val rest = parts.substring(boldEnd + 2)
-                        Row {
-                            Text("• ", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = boldText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(text = rest, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    } else {
-                        Text("• ${parts}", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                line.startsWith("- ") -> {
-                    Text(
-                        text = "• ${line.removePrefix("- ")}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                }
-                line.isBlank() -> {
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
-                else -> {
-                    // Handle inline bold
-                    Text(
-                        text = line.replace("**", ""),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
         }
     }
 }

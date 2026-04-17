@@ -39,6 +39,7 @@ fun PayrollStatusChip(status: PayrollStatus) {
     val (bgColor, textColor, label) = when (status) {
         PayrollStatus.PENDING -> Triple(Color(0xFFFFF3E0), Color(0xFFE65100), "Pending")
         PayrollStatus.APPROVED -> Triple(Color(0xFFE8F5E9), Color(0xFF2E7D32), "Approved")
+        PayrollStatus.REJECTED -> Triple(Color(0xFFFFEBEE), Color(0xFFC62828), "Rejected")
     }
 
     Surface(

@@ -19,6 +19,9 @@ interface PayrollDao {
     @Query("SELECT * FROM payroll WHERE employeeId = :employeeId ORDER BY payrollId DESC")
     fun getByEmployee(employeeId: Int): Flow<List<PayrollEntity>>
 
+    @Query("UPDATE payroll SET status = :status WHERE payrollId = :payrollId")
+    suspend fun updateStatus(payrollId: Int, status: PayrollStatus)
+
     @Query("SELECT * FROM payroll ORDER BY payrollId DESC")
     fun getAll(): Flow<List<PayrollEntity>>
 }
