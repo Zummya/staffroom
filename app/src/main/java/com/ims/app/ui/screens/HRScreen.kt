@@ -1,0 +1,584 @@
+package com.ims.app.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.ims.app.data.model.*
+import com.ims.app.ui.components.LeaveStatusChip
+import com.ims.app.ui.components.PayrollStatusChip
+import com.ims.app.viewmodel.LeaveViewModel
+import com.ims.app.viewmodel.PayrollViewModel
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HRScreen(
+    currentUser: UserEntity,
+    leaveViewModel: LeaveViewModel,
+    payrollViewModel: PayrollViewModel,
+    onApplyLeave: () -> Unit
+) {
+    var showPinDialog by remember { mutableStateOf(false) }
+    val approvalResult by payrollViewModel.approvalResult.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Lift ALL collectAsState calls here (composable scope), before LazyColumn
+    val employeeLeaves by leaveViewModel.getByEmployee(currentUser.userId).collectAsState(initial = emptyList())
+    val employeePayrolls by payrollViewModel.getByEmployee(currentUser.userId).collectAsState(initial = emptyList())
+    val pendingHodLeaves by leaveViewModel.getByStatus(LeaveStatus.PENDING_HOD).collectAsState(initial = emptyList())
+    val pendingDeanLeaves by leaveViewModel.getByStatus(LeaveStatus.PENDING_DEAN).collectAsState(initial = emptyList())
+    val allLeaves by leaveViewModel.getAllLeaves().collectAsState(initial = emptyList())
+    val pendingPayrolls by payrollViewModel.getPendingPayrolls().collectAsState(initial = emptyList())
+    val allPayrolls by payrollViewModel.getAllPayrolls().collectAsState(initial = emptyList())
+
+    LaunchedEffect(approvalResult) {
+        approvalResult?.let {
+            snackbarHostState.showSnackbar(it)
+            payrollViewModel.clearApprovalResult()
+        }
+    }
+
+    if (showPinDialog) {
+        PinAuthDialog(
+            onDismiss = { showPinDialog = false },
+            onConfirm = { pin ->
+                payrollViewModel.approveAllWithPin(pin)
+                showPinDialog = false
+            }
+        )
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (currentUser.role == Role.EMPLOYEE) {
+                ExtendedFloatingActionButton(
+                    onClick = onApplyLeave,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Apply Leave") },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 16.dp)
+        ) {
+            // Header
+            item {
+                Text(
+                    text = "HR Management",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Logged in as ${currentUser.email} (${currentUser.role.name})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            when (currentUser.role) {
+                Role.EMPLOYEE -> {
+                    item { SectionHeader("My Leave Requests") }
+                    if (employeeLeaves.isEmpty()) {
+                        item { EmptyStateCard("No leave requests yet. Tap + to apply.") }
+                    } else {
+                        items(employeeLeaves, key = { it.leaveId }) { leave ->
+                            EmployeeLeaveCard(leave)
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Payslips") }
+                    if (employeePayrolls.isEmpty()) {
+                        item { EmptyStateCard("No payslips available.") }
+                    } else {
+                        items(employeePayrolls, key = { it.payrollId }) { payroll ->
+                            PayrollCard(payroll)
+                        }
+                    }
+                }
+
+                Role.HOD -> {
+                    item { SectionHeader("Pending HOD Approval") }
+                    if (pendingHodLeaves.isEmpty()) {
+                        item { EmptyStateCard("No pending leave requests for HOD review.") }
+                    } else {
+                        items(pendingHodLeaves, key = { it.leaveId }) { leave ->
+                            HODLeaveCard(leave = leave, leaveViewModel = leaveViewModel)
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("All Leave Requests") }
+                    items(allLeaves, key = { "all_${it.leaveId}" }) { leave ->
+                        EmployeeLeaveCard(leave)
+                    }
+                }
+
+                Role.DEAN -> {
+                    item { SectionHeader("Pending Dean Approval") }
+                    if (pendingDeanLeaves.isEmpty()) {
+                        item { EmptyStateCard("No pending leave requests for Dean review.") }
+                    } else {
+                        items(pendingDeanLeaves, key = { it.leaveId }) { leave ->
+                            DeanLeaveCard(leave = leave, leaveViewModel = leaveViewModel)
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        SectionHeader("Payroll Management")
+                    }
+                    if (pendingPayrolls.isEmpty()) {
+                        item { EmptyStateCard("No pending payslips.") }
+                    } else {
+                        item {
+                            Button(
+                                onClick = { showPinDialog = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiary
+                                )
+                            ) {
+                                Icon(Icons.Default.DoneAll, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("One-Click Approve All (${pendingPayrolls.size})")
+                            }
+                        }
+                        items(pendingPayrolls, key = { it.payrollId }) { payroll ->
+                            PayrollCard(payroll)
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("All Leave Requests") }
+                    items(allLeaves, key = { "dean_all_${it.leaveId}" }) { leave ->
+                        EmployeeLeaveCard(leave)
+                    }
+                }
+
+                Role.ACADS_ADMIN -> {
+                    item { SectionHeader("My Leave Requests") }
+                    if (employeeLeaves.isEmpty()) {
+                        item { EmptyStateCard("No leave requests.") }
+                    } else {
+                        items(employeeLeaves, key = { it.leaveId }) { leave ->
+                            EmployeeLeaveCard(leave)
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("All Payroll Records") }
+                    if (allPayrolls.isEmpty()) {
+                        item { EmptyStateCard("No payroll records.") }
+                    } else {
+                        items(allPayrolls, key = { it.payrollId }) { payroll ->
+                            PayrollCard(payroll)
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(80.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
+private fun EmptyStateCard(message: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmployeeLeaveCard(leave: LeaveRequestEntity) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Leave #${leave.leaveId}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LeaveStatusChip(leave.status)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column {
+                    Text("From", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(leave.startDate, style = MaterialTheme.typography.bodyMedium)
+                }
+                Column {
+                    Text("To", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(leave.endDate, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Reason", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(leave.reason, style = MaterialTheme.typography.bodyMedium)
+
+            if (leave.hodRemarks.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("HOD Remarks", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                Text(leave.hodRemarks, style = MaterialTheme.typography.bodySmall)
+            }
+            if (leave.deanRemarks.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Dean Remarks", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(leave.deanRemarks, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HODLeaveCard(leave: LeaveRequestEntity, leaveViewModel: LeaveViewModel) {
+    var remarks by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Leave #${leave.leaveId} (Emp: ${leave.employeeId})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LeaveStatusChip(leave.status)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column {
+                    Text("From", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(leave.startDate, style = MaterialTheme.typography.bodyMedium)
+                }
+                Column {
+                    Text("To", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(leave.endDate, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Reason", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(leave.reason, style = MaterialTheme.typography.bodyMedium)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (!expanded) {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.RateReview, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Review & Forward")
+                }
+            } else {
+                OutlinedTextField(
+                    value = remarks,
+                    onValueChange = { remarks = it },
+                    label = { Text("HOD Remarks") },
+                    minLines = 2,
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        leaveViewModel.forwardToDean(leave.leaveId, remarks)
+                        expanded = false
+                        remarks = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Icon(Icons.Default.Forward, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Forward to Dean")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeanLeaveCard(leave: LeaveRequestEntity, leaveViewModel: LeaveViewModel) {
+    var remarks by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Leave #${leave.leaveId} (Emp: ${leave.employeeId})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LeaveStatusChip(leave.status)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column {
+                    Text("From", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(leave.startDate, style = MaterialTheme.typography.bodyMedium)
+                }
+                Column {
+                    Text("To", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(leave.endDate, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Reason", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(leave.reason, style = MaterialTheme.typography.bodyMedium)
+
+            if (leave.hodRemarks.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("HOD Remarks", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                Text(leave.hodRemarks, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (!expanded) {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.RateReview, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Review & Decide")
+                }
+            } else {
+                OutlinedTextField(
+                    value = remarks,
+                    onValueChange = { remarks = it },
+                    label = { Text("Dean Remarks") },
+                    minLines = 2,
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            leaveViewModel.approveLeave(leave.leaveId, remarks)
+                            expanded = false
+                            remarks = ""
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary
+                        )
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Approve")
+                    }
+                    Button(
+                        onClick = {
+                            leaveViewModel.rejectLeave(leave.leaveId, remarks)
+                            expanded = false
+                            remarks = ""
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(Icons.Default.Cancel, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reject")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PayrollCard(payroll: PayrollEntity) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = payroll.month,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                PayrollStatusChip(payroll.status)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Employee ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${payroll.employeeId}", style = MaterialTheme.typography.bodyMedium)
+                }
+                Column {
+                    Text("Base Salary", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("₹${String.format("%,.0f", payroll.baseSalary)}", style = MaterialTheme.typography.bodyMedium)
+                }
+                Column {
+                    Text("Net Salary", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "₹${String.format("%,.0f", payroll.netSalary)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinAuthDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var showError by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                Icons.Default.Security,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text("Security Authentication")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Enter your Security PIN to approve all pending payslips.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        pin = it
+                        showError = false
+                    },
+                    label = { Text("Security PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    isError = showError
+                )
+                if (showError) {
+                    Text(
+                        text = "PIN is required",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (pin.isBlank()) {
+                        showError = true
+                    } else {
+                        onConfirm(pin)
+                    }
+                }
+            ) {
+                Text("Confirm")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
