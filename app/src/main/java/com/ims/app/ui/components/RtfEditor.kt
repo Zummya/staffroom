@@ -67,8 +67,8 @@ fun RtfEditor(
     val resolvedTextColor = LocalTextStyle.current.color.let { c ->
         if (c == Color.Unspecified) MaterialTheme.colorScheme.onSurface else c
     }
-    val textArgb   = resolvedTextColor.toArgb()
-    val hintArgb   = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+    val textArgb    = resolvedTextColor.toArgb()
+    val hintArgb    = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
     val surfaceArgb = MaterialTheme.colorScheme.surface.toArgb()
 
     /* ── Toolbar toggle state ─────────────────────────────────── */
@@ -76,6 +76,16 @@ fun RtfEditor(
     var isItalicActive    by remember { mutableStateOf(false) }
     var isUnderlineActive by remember { mutableStateOf(false) }
     var isStrikeActive    by remember { mutableStateOf(false) }
+
+    /*
+     * ── Saved selection range ────────────────────────────────────
+     * When the user taps a Compose toolbar button the EditText
+     * loses focus and its selection collapses to a cursor (start==end)
+     * BEFORE the onClick fires.  We therefore persist the last
+     * *range* selection and re-apply it when a format button is pressed.
+     */
+    var savedSelStart by remember { mutableStateOf(-1) }
+    var savedSelEnd   by remember { mutableStateOf(-1) }
 
     /** Inspect spans around the cursor and update toggle flags. */
     fun refreshToolbar(et: EditText) {
@@ -115,11 +125,19 @@ fun RtfEditor(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FormatToggleButton(Icons.Default.FormatBold, "Bold", isBoldActive) {
-                    toggleSpan<StyleSpan>(editTextRef, { StyleSpan(Typeface.BOLD) }, { it.style == Typeface.BOLD }, onHtmlChange)
+                    toggleSpan<StyleSpan>(
+                        editTextRef, savedSelStart, savedSelEnd,
+                        { StyleSpan(Typeface.BOLD) }, { it.style == Typeface.BOLD },
+                        onHtmlChange
+                    )
                     editTextRef?.let(::refreshToolbar)
                 }
                 FormatToggleButton(Icons.Default.FormatItalic, "Italic", isItalicActive) {
-                    toggleSpan<StyleSpan>(editTextRef, { StyleSpan(Typeface.ITALIC) }, { it.style == Typeface.ITALIC }, onHtmlChange)
+                    toggleSpan<StyleSpan>(
+                        editTextRef, savedSelStart, savedSelEnd,
+                        { StyleSpan(Typeface.ITALIC) }, { it.style == Typeface.ITALIC },
+                        onHtmlChange
+                    )
                     editTextRef?.let(::refreshToolbar)
                 }
 
@@ -134,11 +152,19 @@ fun RtfEditor(
                 Spacer(Modifier.width(2.dp))
 
                 FormatToggleButton(Icons.Default.FormatUnderlined, "Underline", isUnderlineActive) {
-                    toggleSpan<UnderlineSpan>(editTextRef, { UnderlineSpan() }, { true }, onHtmlChange)
+                    toggleSpan<UnderlineSpan>(
+                        editTextRef, savedSelStart, savedSelEnd,
+                        { UnderlineSpan() }, { true },
+                        onHtmlChange
+                    )
                     editTextRef?.let(::refreshToolbar)
                 }
                 FormatToggleButton(Icons.Default.FormatStrikethrough, "Strikethrough", isStrikeActive) {
-                    toggleSpan<StrikethroughSpan>(editTextRef, { StrikethroughSpan() }, { true }, onHtmlChange)
+                    toggleSpan<StrikethroughSpan>(
+                        editTextRef, savedSelStart, savedSelEnd,
+                        { StrikethroughSpan() }, { true },
+                        onHtmlChange
+                    )
                     editTextRef?.let(::refreshToolbar)
                 }
             }
@@ -171,8 +197,18 @@ fun RtfEditor(
                         setText(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT))
                     }
 
-                    // Update toolbar whenever cursor moves
-                    onSelectionChangeListener = { refreshToolbar(this) }
+                    // Update toolbar & persist selection whenever cursor moves
+                    onSelectionChangeListener = {
+                        // Only overwrite the saved range when there IS a range.
+                        // When the EditText loses focus the system collapses the
+                        // selection to a cursor — we must NOT overwrite here,
+                        // otherwise the toolbar buttons would have nothing to act on.
+                        if (selectionStart != selectionEnd) {
+                            savedSelStart = selectionStart
+                            savedSelEnd   = selectionEnd
+                        }
+                        refreshToolbar(this)
+                    }
 
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
@@ -236,18 +272,36 @@ private fun FormatToggleButton(
 /*  Span toggling helper (add ↔ remove)                           */
 /* ─────────────────────────────────────────────────────────────── */
 
+/**
+ * Toggles a span on the saved selection range.
+ *
+ * Uses [selStart]/[selEnd] (the last-known range selection, stashed
+ * before the EditText lost focus) instead of querying the EditText
+ * directly — because by the time a Compose onClick fires the native
+ * selection has already collapsed.
+ *
+ * After mutating spans the EditText is re-focused and the selection
+ * is restored so the user sees the visual feedback immediately.
+ */
 private inline fun <reified T : Any> toggleSpan(
     et: EditText?,
+    selStart: Int,
+    selEnd: Int,
     crossinline factory: () -> Any,
     crossinline matcher: (T) -> Boolean,
     noinline onHtmlChange: (String) -> Unit
 ) {
     et ?: return
-    val start = et.selectionStart
-    val end   = et.selectionEnd
-    if (start == end || start < 0 || end < 0) return          // selection required
-    val lo = minOf(start, end)
-    val hi = maxOf(start, end)
+    if (selStart == selEnd || selStart < 0 || selEnd < 0) return
+    val lo = minOf(selStart, selEnd)
+    val hi = maxOf(selStart, selEnd)
+
+    // Guard against out-of-bounds (text may have changed since selection was saved)
+    if (lo > et.text.length || hi > et.text.length) return
+
+    // Restore focus & selection so the user sees visual feedback
+    et.requestFocus()
+    et.setSelection(lo, hi)
 
     val existing = et.text.getSpans(lo, hi, T::class.java).filter(matcher)
     if (existing.isNotEmpty()) {
@@ -263,9 +317,6 @@ private inline fun <reified T : Any> toggleSpan(
 /* ─────────────────────────────────────────────────────────────── */
 /*  HTML normalisation – ensure <del> tags survive round-trips     */
 /* ─────────────────────────────────────────────────────────────── */
-
-private val STRIKE_OPEN = Regex("""<span style="text-decoration:line-through;">""")
-private val STRIKE_CLOSE_AFTER = Regex("""</span>""")
 
 /**
  * Android's [HtmlCompat.toHtml] emits strikethrough as
