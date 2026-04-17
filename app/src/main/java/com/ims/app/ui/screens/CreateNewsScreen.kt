@@ -82,10 +82,16 @@ fun CreateNewsScreen(
                         isError = showError && title.isBlank()
                     )
 
+                    Text(
+                        text = "Body",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(250.dp)
+                            .height(300.dp)
                     ) {
                         RtfEditor(
                             html = body,
@@ -93,6 +99,7 @@ fun CreateNewsScreen(
                                 body = it
                                 showError = false
                             },
+                            placeholder = "Write your announcement here...",
                             modifier = Modifier.fillMaxSize()
                         )
                     }
