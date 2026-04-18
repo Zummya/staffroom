@@ -30,18 +30,22 @@ class EmployeeDirectoryViewModel(application: Application) : AndroidViewModel(ap
     val statusFilter: StateFlow<String> = _statusFilter.asStateFlow()
 
     /** Combined reactive query – any filter change re-triggers the DB search. */
-    val filteredEmployees: StateFlow<List<UserEntity>> = combine(
-        _searchQuery, _roleFilter, _departmentFilter, _statusFilter
-    ) { query, role, dept, status ->
+    private val _searchParams = combine(
+        combine(_searchQuery, _roleFilter) { q, r -> q to r },
+        combine(_departmentFilter, _statusFilter) { d, s -> d to s }
+    ) { (query, role), (dept, status) ->
         SearchParams(query, role, dept, status)
-    }.flatMapLatest { p ->
-        userDao.searchUsers(
-            query = p.query,
-            role = p.role,
-            department = p.department,
-            status = p.status
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
+    val filteredEmployees: StateFlow<List<UserEntity>> = _searchParams
+        .flatMapLatest { p ->
+            userDao.searchUsers(
+                query = p.query,
+                role = p.role,
+                department = p.department,
+                status = p.status
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun onSearchQueryChange(query: String) { _searchQuery.value = query }
     fun onRoleFilterChange(role: String) { _roleFilter.value = role }

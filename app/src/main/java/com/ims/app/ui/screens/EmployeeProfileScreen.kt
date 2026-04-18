@@ -129,7 +129,7 @@ fun EmployeeProfileScreen(
                         val fields = formFieldsMap[formType] ?: emptyList()
                         val data = formDataMap[formType] ?: emptyMap()
 
-                        item {
+                        item(key = "form_header_${formType.name}") {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "${formType.name.lowercase().replaceFirstChar { it.uppercase() }} Form",
@@ -141,7 +141,7 @@ fun EmployeeProfileScreen(
                         }
 
                         if (fields.isEmpty()) {
-                            item {
+                            item(key = "form_empty_${formType.name}") {
                                 Text(
                                     "No form template configured.",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -149,7 +149,7 @@ fun EmployeeProfileScreen(
                                 )
                             }
                         } else if (data.isEmpty()) {
-                            item {
+                            item(key = "form_notsubmitted_${formType.name}") {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = CardDefaults.cardColors(
@@ -165,7 +165,7 @@ fun EmployeeProfileScreen(
                                 }
                             }
                         } else {
-                            item {
+                            item(key = "form_data_${formType.name}") {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)

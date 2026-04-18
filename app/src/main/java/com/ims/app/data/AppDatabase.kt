@@ -57,11 +57,14 @@ abstract class AppDatabase : RoomDatabase() {
     }
 
     private class SeedDatabaseCallback : Callback() {
-        override fun onCreate(db: SupportSQLiteDatabase) {
-            super.onCreate(db)
+        override fun onOpen(db: SupportSQLiteDatabase) {
+            super.onOpen(db)
             INSTANCE?.let { database ->
                 CoroutineScope(Dispatchers.IO).launch {
-                    seedDatabase(database)
+                    val users = database.userDao().getAllOnce()
+                    if (users.isEmpty()) {
+                        seedDatabase(database)
+                    }
                 }
             }
         }

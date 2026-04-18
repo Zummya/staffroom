@@ -28,6 +28,7 @@ fun MainScreen(
     commentViewModel: CommentViewModel,
     formViewModel: FormViewModel,
     directoryViewModel: EmployeeDirectoryViewModel,
+    dashboardViewModel: DashboardViewModel,
     onLogout: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -152,7 +153,13 @@ fun MainScreen(
             modifier = Modifier.padding(padding)
         ) {
             composable(Screen.Dashboard.route) {
-                DashboardScreen()
+                DashboardScreen(
+                    currentUser = currentUser,
+                    dashboardViewModel = dashboardViewModel,
+                    onNavigate = { route ->
+                        navController.navigate(route)
+                    }
+                )
             }
 
             composable(Screen.HR.route) {
