@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ims.app.data.model.*
+import com.ims.app.ui.components.HtmlText
 import com.ims.app.viewmodel.DashboardViewModel
 import com.ims.app.viewmodel.QuickLink
 import com.ims.app.viewmodel.TimeSlot
@@ -264,12 +265,10 @@ private fun NewsCompactCard(article: NewsEntity, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = article.body.take(80).replace("\n", " ") + "…",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            HtmlText(
+                html = article.body,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
