@@ -103,8 +103,8 @@ fun HRScreen(
             when (currentUser.role) {
                 Role.EMPLOYEE -> {
                     // ── My Forms section ──
-                    item { SectionHeader("My Forms") }
-                    item {
+                    item(key = "hr_emp_forms_header") { SectionHeader("My Forms") }
+                    item(key = "hr_emp_forms_buttons") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -128,31 +128,31 @@ fun HRScreen(
                         }
                     }
 
-                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Leave Requests") }
+                    item(key = "hr_emp_leave_header") { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Leave Requests") }
                     if (employeeLeaves.isEmpty()) {
-                        item { EmptyStateCard("No leave requests yet. Tap + to apply.") }
+                        item(key = "hr_emp_leave_empty") { EmptyStateCard("No leave requests yet. Tap + to apply.") }
                     } else {
-                        items(employeeLeaves, key = { it.leaveId }) { leave ->
+                        items(employeeLeaves, key = { "employee_leave_${it.leaveId}" }) { leave ->
                             EmployeeLeaveCard(leave)
                         }
                     }
 
-                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Payslips") }
+                    item(key = "hr_emp_payroll_header") { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Payslips") }
                     if (employeePayrolls.isEmpty()) {
-                        item { EmptyStateCard("No payslips available.") }
+                        item(key = "hr_emp_payroll_empty") { EmptyStateCard("No payslips available.") }
                     } else {
-                        items(employeePayrolls, key = { it.payrollId }) { payroll ->
+                        items(employeePayrolls, key = { "employee_payroll_${it.payrollId}" }) { payroll ->
                             PayrollCard(payroll)
                         }
                     }
                 }
 
                 Role.HOD -> {
-                    item { SectionHeader("Pending HOD Approval") }
+                    item(key = "hr_hod_pending_header") { SectionHeader("Pending HOD Approval") }
                     if (pendingHodLeaves.isEmpty()) {
-                        item { EmptyStateCard("No pending leave requests for HOD review.") }
+                        item(key = "hr_hod_pending_empty") { EmptyStateCard("No pending leave requests for HOD review.") }
                     } else {
-                        items(pendingHodLeaves, key = { it.leaveId }) { leave ->
+                        items(pendingHodLeaves, key = { "hod_pending_leave_${it.leaveId}" }) { leave ->
                             HODLeaveCard(leave = leave, leaveViewModel = leaveViewModel)
                         }
                     }
@@ -164,11 +164,11 @@ fun HRScreen(
                 }
 
                 Role.DEAN -> {
-                    item { SectionHeader("Pending Dean Approval") }
+                    item(key = "hr_dean_pending_leaves_header") { SectionHeader("Pending Dean Approval") }
                     if (pendingDeanLeaves.isEmpty()) {
-                        item { EmptyStateCard("No pending leave requests for Dean review.") }
+                        item(key = "hr_dean_pending_leaves_empty") { EmptyStateCard("No pending leave requests for Dean review.") }
                     } else {
-                        items(pendingDeanLeaves, key = { it.leaveId }) { leave ->
+                        items(pendingDeanLeaves, key = { "dean_pending_leave_${it.leaveId}" }) { leave ->
                             DeanLeaveCard(leave = leave, leaveViewModel = leaveViewModel)
                         }
                     }
@@ -193,7 +193,7 @@ fun HRScreen(
                                 Text("One-Click Approve All (${pendingPayrolls.size})")
                             }
                         }
-                        items(pendingPayrolls, key = { it.payrollId }) { payroll ->
+                        items(pendingPayrolls, key = { "dean_pending_payroll_${it.payrollId}" }) { payroll ->
                             PayrollCard(
                                 payroll = payroll,
                                 onApprove = { payrollViewModel.approvePayroll(payroll.payrollId) },
@@ -223,20 +223,20 @@ fun HRScreen(
                         }
                     }
 
-                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Leave Requests") }
+                    item(key = "hr_admin_leaves_header") { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("My Leave Requests") }
                     if (employeeLeaves.isEmpty()) {
-                        item { EmptyStateCard("No leave requests.") }
+                        item(key = "hr_admin_leaves_empty") { EmptyStateCard("No leave requests.") }
                     } else {
-                        items(employeeLeaves, key = { it.leaveId }) { leave ->
+                        items(employeeLeaves, key = { "admin_leave_${it.leaveId}" }) { leave ->
                             EmployeeLeaveCard(leave)
                         }
                     }
 
-                    item { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("All Payroll Records") }
+                    item(key = "hr_admin_payrolls_header") { Spacer(modifier = Modifier.height(8.dp)); SectionHeader("All Payroll Records") }
                     if (allPayrolls.isEmpty()) {
-                        item { EmptyStateCard("No payroll records.") }
+                        item(key = "hr_admin_payrolls_empty") { EmptyStateCard("No payroll records.") }
                     } else {
-                        items(allPayrolls, key = { it.payrollId }) { payroll ->
+                        items(allPayrolls, key = { "admin_payroll_${it.payrollId}" }) { payroll ->
                             PayrollCard(payroll)
                         }
                     }

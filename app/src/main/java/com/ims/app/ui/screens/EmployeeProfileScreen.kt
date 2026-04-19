@@ -98,7 +98,7 @@ fun EmployeeProfileScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── Profile header card ──
-            item {
+            item(key = "profile_header_card") {
                 ProfileHeaderCard(
                     user = user,
                     canManage = currentUser.role in listOf(Role.DEAN, Role.ACADS_ADMIN)
@@ -109,7 +109,7 @@ fun EmployeeProfileScreen(
             }
 
             // ── Tab selector ──
-            item {
+            item(key = "profile_tab_selector") {
                 val tabs = listOf("Profile Data", "Leave History", "Payroll History")
                 TabRow(selectedTabIndex = selectedTab) {
                     tabs.forEachIndexed { index, title ->
@@ -188,11 +188,11 @@ fun EmployeeProfileScreen(
                 1 -> {
                     // ── Leave history ──
                     if (leaves.isEmpty()) {
-                        item {
+                        item(key = "profile_leaves_empty") {
                             EmptySection("No leave records found.")
                         }
                     } else {
-                        items(leaves, key = { it.leaveId }) { leave ->
+                        items(leaves, key = { "profile_leave_${it.leaveId}" }) { leave ->
                             LeaveHistoryCard(leave)
                         }
                     }
@@ -201,18 +201,18 @@ fun EmployeeProfileScreen(
                 2 -> {
                     // ── Payroll history ──
                     if (payrolls.isEmpty()) {
-                        item {
+                        item(key = "profile_payrolls_empty") {
                             EmptySection("No payroll records found.")
                         }
                     } else {
-                        items(payrolls, key = { it.payrollId }) { payroll ->
+                        items(payrolls, key = { "profile_payroll_${it.payrollId}" }) { payroll ->
                             PayrollHistoryCard(payroll)
                         }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(32.dp)) }
+            item(key = "profile_bottom_spacer") { Spacer(modifier = Modifier.height(32.dp)) }
         }
     }
 
