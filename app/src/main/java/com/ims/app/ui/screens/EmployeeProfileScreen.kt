@@ -63,6 +63,29 @@ fun EmployeeProfileScreen(
 
     val user = profileUser
 
+    val isSelf = user?.userId == currentUser.userId
+    val isDeanOrAdmin = currentUser.role in listOf(Role.DEAN, Role.ACADS_ADMIN)
+    val isHod = currentUser.role == Role.HOD
+
+    // HODs only see Leave History for others
+    val canViewForms = isSelf || isDeanOrAdmin
+    val canViewLeaves = isSelf || isDeanOrAdmin || isHod
+    val canViewPayrolls = isSelf || isDeanOrAdmin
+
+    val availableTabs = remember(canViewForms, canViewLeaves, canViewPayrolls) {
+        val tabs = mutableListOf<String>()
+        if (canViewForms) tabs.add("Profile Data")
+        if (canViewLeaves) tabs.add("Leave History")
+        if (canViewPayrolls) tabs.add("Payroll History")
+        tabs
+    }
+
+    LaunchedEffect(availableTabs) {
+        if (availableTabs.isNotEmpty() && selectedTab >= availableTabs.size) {
+            selectedTab = 0
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -109,104 +132,107 @@ fun EmployeeProfileScreen(
             }
 
             // ── Tab selector ──
-            item(key = "profile_tab_selector") {
-                val tabs = listOf("Profile Data", "Leave History", "Payroll History")
-                TabRow(selectedTabIndex = selectedTab) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = { Text(title) }
-                        )
+            if (availableTabs.isNotEmpty()) {
+                item(key = "profile_tab_selector") {
+                    TabRow(selectedTabIndex = selectedTab) {
+                        availableTabs.forEachIndexed { index, title ->
+                            Tab(
+                                selected = selectedTab == index,
+                                onClick = { selectedTab = index },
+                                text = { Text(title) }
+                            )
+                        }
                     }
                 }
-            }
 
-            when (selectedTab) {
-                0 -> {
-                    // ── Profile forms data ──
-                    FormType.values().forEach { formType ->
-                        val fields = formFieldsMap[formType] ?: emptyList()
-                        val data = formDataMap[formType] ?: emptyMap()
+                val currentTabName = availableTabs.getOrNull(selectedTab)
 
-                        item(key = "form_header_${formType.name}") {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "${formType.name.lowercase().replaceFirstChar { it.uppercase() }} Form",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
+                when (currentTabName) {
+                    "Profile Data" -> {
+                        // ── Profile forms data ──
+                        FormType.values().forEach { formType ->
+                            val fields = formFieldsMap[formType] ?: emptyList()
+                            val data = formDataMap[formType] ?: emptyMap()
 
-                        if (fields.isEmpty()) {
-                            item(key = "form_empty_${formType.name}") {
+                            item(key = "form_header_${formType.name}") {
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    "No form template configured.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "${formType.name.lowercase().replaceFirstChar { it.uppercase() }} Form",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
+                                Spacer(modifier = Modifier.height(8.dp))
                             }
-                        } else if (data.isEmpty()) {
-                            item(key = "form_notsubmitted_${formType.name}") {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                    )
-                                ) {
+
+                            if (fields.isEmpty()) {
+                                item(key = "form_empty_${formType.name}") {
                                     Text(
-                                        "Not submitted yet.",
-                                        modifier = Modifier.padding(16.dp),
+                                        "No form template configured.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
-                        } else {
-                            item(key = "form_data_${formType.name}") {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                                ) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
-                                        FormRenderer(
-                                            fields = fields,
-                                            values = data,
-                                            onValueChange = { _, _ -> },
-                                            readOnly = true,
-                                            showErrors = false
+                            } else if (data.isEmpty()) {
+                                item(key = "form_notsubmitted_${formType.name}") {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                                         )
+                                    ) {
+                                        Text(
+                                            "Not submitted yet.",
+                                            modifier = Modifier.padding(16.dp),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            } else {
+                                item(key = "form_data_${formType.name}") {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                    ) {
+                                        Column(modifier = Modifier.padding(16.dp)) {
+                                            FormRenderer(
+                                                fields = fields,
+                                                values = data,
+                                                onValueChange = { _, _ -> },
+                                                readOnly = true,
+                                                showErrors = false
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                1 -> {
-                    // ── Leave history ──
-                    if (leaves.isEmpty()) {
-                        item(key = "profile_leaves_empty") {
-                            EmptySection("No leave records found.")
-                        }
-                    } else {
-                        items(leaves, key = { "profile_leave_${it.leaveId}" }) { leave ->
-                            LeaveHistoryCard(leave)
+                    "Leave History" -> {
+                        // ── Leave history ──
+                        if (leaves.isEmpty()) {
+                            item(key = "profile_leaves_empty") {
+                                EmptySection("No leave records found.")
+                            }
+                        } else {
+                            items(leaves, key = { "profile_leave_${it.leaveId}" }) { leave ->
+                                LeaveHistoryCard(leave)
+                            }
                         }
                     }
-                }
 
-                2 -> {
-                    // ── Payroll history ──
-                    if (payrolls.isEmpty()) {
-                        item(key = "profile_payrolls_empty") {
-                            EmptySection("No payroll records found.")
-                        }
-                    } else {
-                        items(payrolls, key = { "profile_payroll_${it.payrollId}" }) { payroll ->
-                            PayrollHistoryCard(payroll)
+                    "Payroll History" -> {
+                        // ── Payroll history ──
+                        if (payrolls.isEmpty()) {
+                            item(key = "profile_payrolls_empty") {
+                                EmptySection("No payroll records found.")
+                            }
+                        } else {
+                            items(payrolls, key = { "profile_payroll_${it.payrollId}" }) { payroll ->
+                                PayrollHistoryCard(payroll)
+                            }
                         }
                     }
                 }
