@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
         FormFieldEntity::class,
         EmployeeDataEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -84,6 +84,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.EMPLOYEE,
                     name = "Rahul Sharma",
                     department = "Computer Science",
+                    researchLab = "PreCog",
+                    cabinNumber = "SH-101",
                     employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
@@ -95,6 +97,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.HOD,
                     name = "Dr. Priya Mehta",
                     department = "Computer Science",
+                    researchLab = "SERC",
+                    cabinNumber = "SH-102",
                     employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
@@ -106,6 +110,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.DEAN,
                     name = "Prof. Anil Kumar",
                     department = "Administration",
+                    researchLab = "N/A",
+                    cabinNumber = "SH-103",
                     employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
@@ -117,6 +123,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.ACADS_ADMIN,
                     name = "Sneha Gupta",
                     department = "Administration",
+                    researchLab = "N/A",
+                    cabinNumber = "SH-104",
                     employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
@@ -129,6 +137,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.EMPLOYEE,
                     name = "Anita Desai",
                     department = "Mathematics",
+                    researchLab = "SERC",
+                    cabinNumber = "SH-105",
                     employmentStatus = EmploymentStatus.ACTIVE
                 )
             )
@@ -140,6 +150,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.EMPLOYEE,
                     name = "Vikram Patel",
                     department = "Physics",
+                    researchLab = "PreCog",
+                    cabinNumber = "SH-106",
                     employmentStatus = EmploymentStatus.SUSPENDED
                 )
             )
@@ -151,6 +163,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.EMPLOYEE,
                     name = "Neha Joshi",
                     department = "Computer Science",
+                    researchLab = "SERC",
+                    cabinNumber = "SH-107",
                     employmentStatus = EmploymentStatus.EXITED
                 )
             )
@@ -162,6 +176,8 @@ abstract class AppDatabase : RoomDatabase() {
                     role = Role.HOD,
                     name = "Dr. Arjun Reddy",
                     department = "Mathematics",
+                    researchLab = "PreCog",
+                    cabinNumber = "SH-108",
                     employmentStatus = EmploymentStatus.ACTIVE
                 )
             )

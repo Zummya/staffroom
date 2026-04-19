@@ -12,5 +12,7 @@ data class UserEntity(
     val role: Role,
     val name: String = "",
     val department: String = "",
+    val researchLab: String = "PRECOG",
+    val cabinNumber: String = "Not Assigned",
     val employmentStatus: EmploymentStatus = EmploymentStatus.ACTIVE
 )

@@ -261,6 +261,11 @@ private fun EmployeeCard(user: UserEntity, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    text = "Lab: ${user.researchLab} • Cabin: ${user.cabinNumber}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                )
             }
 
             EmploymentStatusChip(user.employmentStatus)
