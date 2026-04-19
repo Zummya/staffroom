@@ -7,20 +7,45 @@ import com.ims.app.IMSApplication
 import com.ims.app.data.model.NewsEntity
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.ims.app.data.model.ReactionType
+import com.ims.app.data.model.NewsReactionEntity
 
 class NewsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val newsDao = (application as IMSApplication).database.newsDao()
     private val userDao = (application as IMSApplication).database.userDao()
+    private val reactionDao = (application as IMSApplication).database.newsReactionDao()
+
+    data class NewsPostWithMetrics(
+        val news: NewsEntity,
+        val likes: Int,
+        val dislikes: Int
+    )
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    val newsFeed: Flow<List<NewsEntity>> = _searchQuery.flatMapLatest { query ->
-        if (query.isBlank()) {
+    val newsFeed: Flow<List<NewsPostWithMetrics>> = _searchQuery.flatMapLatest { query ->
+        val baseFlow = if (query.isBlank()) {
             newsDao.getAll()
         } else {
             newsDao.search(query.trim())
+        }
+        
+        baseFlow.flatMapLatest { list ->
+            if (list.isEmpty()) return@flatMapLatest flowOf(emptyList<NewsPostWithMetrics>())
+            
+            // Combine each news item with its respective reaction counts
+            combine(
+                list.map { news ->
+                    combine(
+                        reactionDao.getCount(news.postId, ReactionType.LIKE),
+                        reactionDao.getCount(news.postId, ReactionType.DISLIKE)
+                    ) { likes, dislikes ->
+                        NewsPostWithMetrics(news, likes, dislikes)
+                    }
+                }
+            ) { it.toList() }
         }
     }
 
@@ -63,4 +88,28 @@ class NewsViewModel(application: Application) : AndroidViewModel(application) {
     fun resetPublishSuccess() {
         _publishSuccess.value = false
     }
+
+    // ── Reactions Logic ──
+
+    fun toggleReaction(postId: Int, userId: Int, type: ReactionType) {
+        viewModelScope.launch {
+            val existing = reactionDao.getReaction(postId, userId).first()
+            if (existing != null) {
+                if (existing.reactionType == type) {
+                    // Remove if same type (Toggle off)
+                    reactionDao.delete(postId, userId)
+                } else {
+                    // Update if different type
+                    reactionDao.insert(NewsReactionEntity(postId, userId, type))
+                }
+            } else {
+                // Insert new
+                reactionDao.insert(NewsReactionEntity(postId, userId, type))
+            }
+        }
+    }
+
+    fun getLikesCount(postId: Int): Flow<Int> = reactionDao.getCount(postId, ReactionType.LIKE)
+    fun getDislikesCount(postId: Int): Flow<Int> = reactionDao.getCount(postId, ReactionType.DISLIKE)
+    fun getUserReaction(postId: Int, userId: Int): Flow<NewsReactionEntity?> = reactionDao.getReaction(postId, userId)
 }

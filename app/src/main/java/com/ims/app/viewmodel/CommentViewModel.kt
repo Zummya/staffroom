@@ -38,9 +38,13 @@ class CommentViewModel(application: Application) : AndroidViewModel(application)
                 comment.authorId == currentUserId
     }
 
-    fun deleteComment(commentId: Int) {
+    fun deleteComment(commentId: Int, isModerator: Boolean) {
         viewModelScope.launch {
-            commentDao.deleteById(commentId)
+            if (isModerator) {
+                commentDao.setDeletedStatus(commentId, isMod = true, isUser = false)
+            } else {
+                commentDao.setDeletedStatus(commentId, isMod = false, isUser = true)
+            }
         }
     }
 

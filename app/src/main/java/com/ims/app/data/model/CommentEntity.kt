@@ -23,5 +23,7 @@ data class CommentEntity(
     val postId: Int,
     val authorId: Int,
     val content: String,
-    val postedOn: Long = System.currentTimeMillis()
+    val postedOn: Long = System.currentTimeMillis(),
+    val isDeletedByModerator: Boolean = false,
+    val isDeletedByUser: Boolean = false
 )

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -108,10 +109,10 @@ fun NewsFeedScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(newsList, key = { it.postId }) { news ->
+                    items(newsList, key = { it.news.postId }) { metrics ->
                         NewsCard(
-                            news = news,
-                            onClick = { onNewsDetail(news.postId) }
+                            metrics = metrics,
+                            onClick = { onNewsDetail(metrics.news.postId) }
                         )
                     }
                     item { Spacer(modifier = Modifier.height(80.dp)) }
@@ -122,7 +123,8 @@ fun NewsFeedScreen(
 }
 
 @Composable
-private fun NewsCard(news: NewsEntity, onClick: () -> Unit) {
+private fun NewsCard(metrics: NewsViewModel.NewsPostWithMetrics, onClick: () -> Unit) {
+    val news = metrics.news
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()) }
 
     Card(
@@ -146,7 +148,7 @@ private fun NewsCard(news: NewsEntity, onClick: () -> Unit) {
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -168,6 +170,38 @@ private fun NewsCard(news: NewsEntity, onClick: () -> Unit) {
                             contentDescription = "Has attachments",
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+                    
+                    // Engagement Metrics
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.KeyboardArrowUp,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = metrics.likes.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = metrics.dislikes.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

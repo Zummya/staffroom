@@ -23,3 +23,7 @@ enum class InputType {
 enum class FormType {
     ADMISSION, PAYROLL
 }
+
+enum class ReactionType {
+    LIKE, DISLIKE
+}

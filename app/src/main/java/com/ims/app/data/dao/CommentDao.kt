@@ -17,4 +17,7 @@ interface CommentDao {
 
     @Query("SELECT * FROM comments WHERE postId = :postId ORDER BY postedOn DESC")
     fun getByPost(postId: Int): Flow<List<CommentEntity>>
+
+    @Query("UPDATE comments SET isDeletedByModerator = :isMod, isDeletedByUser = :isUser WHERE commentId = :commentId")
+    suspend fun setDeletedStatus(commentId: Int, isMod: Boolean, isUser: Boolean)
 }

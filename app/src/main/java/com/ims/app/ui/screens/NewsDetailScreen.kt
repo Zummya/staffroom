@@ -5,13 +5,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import com.ims.app.data.model.CommentEntity
+import com.ims.app.data.model.ReactionType
 import com.ims.app.data.model.NewsEntity
 import com.ims.app.data.model.Role
 import com.ims.app.data.model.UserEntity
@@ -45,6 +51,13 @@ fun NewsDetailScreen(
     val scope = rememberCoroutineScope()
     val canManage = currentUser.role == Role.ACADS_ADMIN || currentUser.role == Role.DEAN
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()) }
+
+    val likes by newsViewModel.getLikesCount(postId).collectAsState(initial = 0)
+    val dislikes by newsViewModel.getDislikesCount(postId).collectAsState(initial = 0)
+    val userReaction by newsViewModel.getUserReaction(postId, currentUser.userId).collectAsState(initial = null as com.ims.app.data.model.NewsReactionEntity?)
+
+    // Derived counts or display logic if needed
+    val netScore = likes - dislikes
 
     LaunchedEffect(postId) {
         news = newsViewModel.getNewsById(postId)
@@ -151,6 +164,62 @@ fun NewsDetailScreen(
                         html = newsItem.body,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                // Engagement Bar (Material 3 Reddit Style)
+                item {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Upvote Chip
+                        val isUpvoted = userReaction?.reactionType == ReactionType.LIKE
+                        AssistChip(
+                            onClick = { newsViewModel.toggleReaction(postId, currentUser.userId, ReactionType.LIKE) },
+                            label = { Text(likes.toString()) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isUpvoted) Icons.Filled.KeyboardArrowUp else Icons.Outlined.KeyboardArrowUp,
+                                    contentDescription = "Upvote",
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            colors = if (isUpvoted) {
+                                AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    leadingIconContentColor = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                AssistChipDefaults.assistChipColors()
+                            }
+                        )
+
+                        // Downvote Chip
+                        val isDownvoted = userReaction?.reactionType == ReactionType.DISLIKE
+                        AssistChip(
+                            onClick = { newsViewModel.toggleReaction(postId, currentUser.userId, ReactionType.DISLIKE) },
+                            label = { Text(dislikes.toString()) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isDownvoted) Icons.Filled.KeyboardArrowDown else Icons.Outlined.KeyboardArrowDown,
+                                    contentDescription = "Downvote",
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            colors = if (isDownvoted) {
+                                AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    labelColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    leadingIconContentColor = MaterialTheme.colorScheme.error
+                                )
+                            } else {
+                                AssistChipDefaults.assistChipColors()
+                            }
+                        )
+                    }
                 }
 
                 // Image Attachments
@@ -285,6 +354,9 @@ private fun CommentCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
+            val isDeleted = comment.isDeletedByUser || comment.isDeletedByModerator
+            val canManage = currentUser.role == Role.ACADS_ADMIN || currentUser.role == Role.DEAN
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -298,12 +370,13 @@ private fun CommentCard(
                         Icons.Default.AccountCircle,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = if (isDeleted) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = authorEmail,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDeleted) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f) else Color.Unspecified
                     )
                 }
                 Row(
@@ -315,9 +388,12 @@ private fun CommentCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (canDelete) {
+                    if (canDelete && !isDeleted) {
                         IconButton(
-                            onClick = { commentViewModel.deleteComment(comment.commentId) },
+                            onClick = { 
+                                val isModAction = currentUser.userId != comment.authorId && canManage
+                                commentViewModel.deleteComment(comment.commentId, isModAction) 
+                            },
                             modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
@@ -331,9 +407,16 @@ private fun CommentCard(
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
+            val commentDisplayContent = when {
+                comment.isDeletedByModerator -> "[Removed by moderator]"
+                comment.isDeletedByUser -> "[Comment deleted]"
+                else -> comment.content
+            }
             Text(
-                text = comment.content,
-                style = MaterialTheme.typography.bodyMedium
+                text = commentDisplayContent,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isDeleted) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else Color.Unspecified,
+                fontWeight = if (isDeleted) FontWeight.Light else FontWeight.Normal
             )
         }
     }

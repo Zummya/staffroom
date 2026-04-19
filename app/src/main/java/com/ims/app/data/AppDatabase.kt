@@ -20,9 +20,10 @@ import kotlinx.coroutines.launch
         NewsEntity::class,
         CommentEntity::class,
         FormFieldEntity::class,
-        EmployeeDataEntity::class
+        EmployeeDataEntity::class,
+        NewsReactionEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -35,6 +36,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun commentDao(): CommentDao
     abstract fun formFieldDao(): FormFieldDao
     abstract fun employeeDataDao(): EmployeeDataDao
+    abstract fun newsReactionDao(): NewsReactionDao
 
     companion object {
         @Volatile
