@@ -85,7 +85,7 @@ fun EmployeeProfileScreen(
                     .padding(padding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                Text("Loading profile...", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             return@Scaffold
         }

@@ -87,14 +87,14 @@ fun EmployeeDirectoryScreen(
                 Text("Role", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(4.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
+                    item(key = "filter_role_all") {
                         FilterChip(
                             selected = roleFilter.isBlank(),
                             onClick = { directoryViewModel.onRoleFilterChange("") },
                             label = { Text("All") }
                         )
                     }
-                    items(Role.values().toList()) { role ->
+                    items(Role.values().toList(), key = { "filter_role_${it.name}" }) { role ->
                         FilterChip(
                             selected = roleFilter == role.name,
                             onClick = {
@@ -112,14 +112,14 @@ fun EmployeeDirectoryScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 val departments = listOf("Computer Science", "Mathematics", "Physics", "Administration")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
+                    item(key = "filter_dept_all") {
                         FilterChip(
                             selected = departmentFilter.isBlank(),
                             onClick = { directoryViewModel.onDepartmentFilterChange("") },
                             label = { Text("All") }
                         )
                     }
-                    items(departments) { dept ->
+                    items(departments, key = { "filter_dept_$it" }) { dept ->
                         FilterChip(
                             selected = departmentFilter == dept,
                             onClick = {
@@ -136,14 +136,14 @@ fun EmployeeDirectoryScreen(
                 Text("Status", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(4.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
+                    item(key = "filter_status_all") {
                         FilterChip(
                             selected = statusFilter.isBlank(),
                             onClick = { directoryViewModel.onStatusFilterChange("") },
                             label = { Text("All") }
                         )
                     }
-                    items(EmploymentStatus.values().toList()) { status ->
+                    items(EmploymentStatus.values().toList(), key = { "filter_status_${it.name}" }) { status ->
                         FilterChip(
                             selected = statusFilter == status.name,
                             onClick = {
