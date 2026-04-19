@@ -21,6 +21,12 @@ import com.ims.app.ui.components.HtmlText
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import org.json.JSONArray
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -145,6 +151,36 @@ fun NewsDetailScreen(
                         html = newsItem.body,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                // Image Attachments
+                item {
+                    val uris = remember(newsItem.imagesJson) {
+                        try {
+                            val array = JSONArray(newsItem.imagesJson)
+                            List(array.length()) { i -> array.getString(i) }
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
+                    }
+                    if (uris.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(uris, key = { it }) { uri ->
+                                AsyncImage(
+                                    model = uri,
+                                    contentDescription = "News Attachment",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(160.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Comments header

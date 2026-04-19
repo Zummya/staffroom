@@ -31,7 +31,7 @@ class NewsViewModel(application: Application) : AndroidViewModel(application) {
         _searchQuery.value = query
     }
 
-    fun createNews(authorId: Int, title: String, body: String) {
+    fun createNews(authorId: Int, title: String, body: String, imagesJson: String = "[]") {
         viewModelScope.launch {
             if (title.isNotBlank() && body.isNotBlank()) {
                 newsDao.insert(
@@ -39,6 +39,7 @@ class NewsViewModel(application: Application) : AndroidViewModel(application) {
                         authorId = authorId,
                         title = title.trim(),
                         body = body.trim(),
+                        imagesJson = imagesJson,
                         publishedOn = System.currentTimeMillis()
                     )
                 )

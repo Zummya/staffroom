@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatStrikethrough
 import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -183,7 +185,8 @@ private val TEXT_COLORS: List<Pair<Color?, String>> = listOf(
 fun RtfFormattingBar(
     state: RtfEditorState,
     onHtmlChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddImageClick: (() -> Unit)? = null
 ) {
     var showColorPicker by remember { mutableStateOf(false) }
     val outlineColor = MaterialTheme.colorScheme.outline
@@ -308,6 +311,22 @@ fun RtfFormattingBar(
                                 shape = CircleShape
                             )
                     )
+                }
+
+                if (onAddImageClick != null) {
+                    ToolbarDivider(outlineColor)
+                    
+                    IconButton(
+                        onClick = onAddImageClick,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Add image",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

@@ -10,5 +10,6 @@ data class NewsEntity(
     val authorId: Int,
     val title: String,
     val body: String,
+    val imagesJson: String = "[]",
     val publishedOn: Long = System.currentTimeMillis()
 )
