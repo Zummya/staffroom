@@ -20,6 +20,9 @@ class LeaveViewModel(application: Application) : AndroidViewModel(application) {
     private val _submitSuccess = MutableStateFlow(false)
     val submitSuccess: StateFlow<Boolean> = _submitSuccess.asStateFlow()
 
+    private val _approvalResult = MutableStateFlow<String?>(null)
+    val approvalResult: StateFlow<String?> = _approvalResult.asStateFlow()
+
     fun getByEmployee(employeeId: Int): Flow<List<LeaveRequestEntity>> =
         leaveDao.getByEmployee(employeeId)
 
@@ -46,6 +49,7 @@ class LeaveViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             leaveDao.updateHodRemarks(leaveId, hodRemarks)
             leaveDao.updateStatus(leaveId, LeaveStatus.PENDING_DEAN)
+            _approvalResult.value = "Leave #$leaveId forwarded to Dean."
         }
     }
 
@@ -53,6 +57,7 @@ class LeaveViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             leaveDao.updateDeanRemarks(leaveId, deanRemarks)
             leaveDao.updateStatus(leaveId, LeaveStatus.APPROVED)
+            _approvalResult.value = "Leave #$leaveId has been approved."
         }
     }
 
@@ -60,11 +65,16 @@ class LeaveViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             leaveDao.updateDeanRemarks(leaveId, deanRemarks)
             leaveDao.updateStatus(leaveId, LeaveStatus.REJECTED)
+            _approvalResult.value = "Leave #$leaveId has been rejected."
         }
     }
 
     fun resetSubmitSuccess() {
         _submitSuccess.value = false
+    }
+
+    fun clearApprovalResult() {
+        _approvalResult.value = null
     }
 
     suspend fun getEmployeeEmail(employeeId: Int): String {

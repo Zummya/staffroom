@@ -33,6 +33,7 @@ fun HRScreen(
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     val approvalResult by payrollViewModel.approvalResult.collectAsState()
+    val leaveApprovalResult by leaveViewModel.approvalResult.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -49,6 +50,13 @@ fun HRScreen(
         approvalResult?.let {
             snackbarHostState.showSnackbar(it)
             payrollViewModel.clearApprovalResult()
+        }
+    }
+
+    LaunchedEffect(leaveApprovalResult) {
+        leaveApprovalResult?.let {
+            snackbarHostState.showSnackbar(it)
+            leaveViewModel.clearApprovalResult()
         }
     }
 
