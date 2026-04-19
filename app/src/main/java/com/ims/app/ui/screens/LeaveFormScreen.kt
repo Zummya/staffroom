@@ -1,5 +1,7 @@
 package com.ims.app.ui.screens
 
+import android.app.DatePickerDialog
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -9,9 +11,13 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ims.app.viewmodel.LeaveViewModel
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,13 +30,31 @@ fun LeaveFormScreen(
     var endDate by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
+    var dateError by remember { mutableStateOf<String?>(null) }
     val submitSuccess by leaveViewModel.submitSuccess.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(submitSuccess) {
         if (submitSuccess) {
             leaveViewModel.resetSubmitSuccess()
             onBack()
         }
+    }
+
+    // Helper to open DatePickerDialog
+    fun openDatePicker(onDateSelected: (String) -> Unit) {
+        val cal = Calendar.getInstance()
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val formattedDay = day.toString().padStart(2, '0')
+                val formattedMonth = (month + 1).toString().padStart(2, '0')
+                onDateSelected("$formattedDay/$formattedMonth/$year")
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
     }
 
     Scaffold(
@@ -74,24 +98,38 @@ fun LeaveFormScreen(
 
                     OutlinedTextField(
                         value = startDate,
-                        onValueChange = { startDate = it },
+                        onValueChange = {}, // ReadOnly
                         label = { Text("Start Date (DD/MM/YYYY)") },
-                        leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                        readOnly = true,
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { openDatePicker { startDate = it } },
                         shape = MaterialTheme.shapes.medium,
-                        isError = showError && startDate.isBlank()
+                        isError = (showError && startDate.isBlank()) || dateError != null,
+                        trailingIcon = {
+                            IconButton(onClick = { openDatePicker { startDate = it } }) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = "Pick start date")
+                            }
+                        }
                     )
 
                     OutlinedTextField(
                         value = endDate,
-                        onValueChange = { endDate = it },
+                        onValueChange = {}, // ReadOnly
                         label = { Text("End Date (DD/MM/YYYY)") },
-                        leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                        readOnly = true,
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { openDatePicker { endDate = it } },
                         shape = MaterialTheme.shapes.medium,
-                        isError = showError && endDate.isBlank()
+                        isError = (showError && endDate.isBlank()) || dateError != null,
+                        trailingIcon = {
+                            IconButton(onClick = { openDatePicker { endDate = it } }) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = "Pick end date")
+                            }
+                        }
                     )
 
                     OutlinedTextField(
@@ -111,6 +149,12 @@ fun LeaveFormScreen(
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
+                    } else if (dateError != null) {
+                        Text(
+                            text = dateError ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }
@@ -119,8 +163,23 @@ fun LeaveFormScreen(
                 onClick = {
                     if (startDate.isBlank() || endDate.isBlank() || reason.isBlank()) {
                         showError = true
+                        dateError = null
                     } else {
-                        leaveViewModel.submitLeave(employeeId, startDate, endDate, reason)
+                        showError = false
+                        // Range Validation Logic
+                        try {
+                            val format = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+                            val start = format.parse(startDate)
+                            val end = format.parse(endDate)
+                            if (start != null && end != null && start.after(end)) {
+                                dateError = "Start date cannot be after End date."
+                            } else {
+                                dateError = null
+                                leaveViewModel.submitLeave(employeeId, startDate, endDate, reason)
+                            }
+                        } catch (e: Exception) {
+                            dateError = "Invalid date format."
+                        }
                     }
                 },
                 modifier = Modifier
