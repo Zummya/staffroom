@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "IMS"
+rootProject.name = "Staffroom"
 include(":app")
